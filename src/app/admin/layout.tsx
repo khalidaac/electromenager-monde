@@ -1,6 +1,7 @@
 import React from "react";
 import type { Metadata } from "next";
 import { AdminProvider } from "@/lib/admin/AdminContext";
+import { AdminI18nProvider } from "@/lib/admin/AdminI18nContext";
 import { AdminGuard } from "@/components/admin/AdminGuard";
 
 export const metadata: Metadata = {
@@ -15,8 +16,10 @@ export default function AdminRootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <AdminProvider>
-      <AdminGuard>{children}</AdminGuard>
-    </AdminProvider>
+    <AdminI18nProvider>
+      <AdminProvider>
+        <AdminGuard>{children}</AdminGuard>
+      </AdminProvider>
+    </AdminI18nProvider>
   );
 }

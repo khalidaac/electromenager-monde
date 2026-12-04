@@ -1,6 +1,6 @@
 import type { Product } from "@/types/ecommerce";
 import { PHONE_BRANDS, PHONE_PRODUCTS, type PhoneBrandCard } from "./phoneBrands";
-import { getBrandWarrantyMonths } from "./warranty";
+import { buildDefaultWarrantyFields, resolveProductWarranty } from "./warranty";
 
 export interface SmartphoneItem {
   id: string;
@@ -35,7 +35,7 @@ const APPLE_MODELS: SmartphoneItem[] = [
     stockStatus: "En stock",
     badge: "Nouveau",
     priceDA: 279000,
-    image: "/images/phones/iphone-15-pro.jpg",
+    image: "https://ik.imagekit.io/vcnui50e1l/images/phones/iphone-15-pro.jpg",
     highlights: ["Puce A18 Pro", "Écran Super Retina XDR 120Hz", "Caméra Fusion 48 MP"],
   },
   {
@@ -49,7 +49,7 @@ const APPLE_MODELS: SmartphoneItem[] = [
     stockStatus: "En stock",
     badge: "Nouveau",
     priceDA: 249000,
-    image: "/images/phones/iphone-pro-angle.jpg",
+    image: "https://ik.imagekit.io/vcnui50e1l/images/phones/iphone-pro-angle.jpg",
     highlights: ["Puce A18 Pro", "Contrôle de l'appareil photo", "Titane grade 5"],
   },
   {
@@ -63,7 +63,7 @@ const APPLE_MODELS: SmartphoneItem[] = [
     stockStatus: "En stock",
     badge: "Nouveau",
     priceDA: 189000,
-    image: "/images/phones/iphone-15.jpg",
+    image: "https://ik.imagekit.io/vcnui50e1l/images/phones/iphone-15.jpg",
     highlights: ["Puce A18", "Bouton Action", "Dynamic Island"],
   },
   {
@@ -78,7 +78,7 @@ const APPLE_MODELS: SmartphoneItem[] = [
     badge: "Promotion",
     priceDA: 225000,
     originalPriceDA: 245000,
-    image: "/images/phones/iphone-15-pro.jpg",
+    image: "https://ik.imagekit.io/vcnui50e1l/images/phones/iphone-15-pro.jpg",
     highlights: ["Puce A17 Pro", "Téléobjectif x5", "USB-C 10 Gb/s"],
   },
   {
@@ -91,7 +91,7 @@ const APPLE_MODELS: SmartphoneItem[] = [
     screenSize: "6.1\"",
     stockStatus: "En stock",
     priceDA: 199000,
-    image: "/images/phones/iphone-pro-angle.jpg",
+    image: "https://ik.imagekit.io/vcnui50e1l/images/phones/iphone-pro-angle.jpg",
     highlights: ["Puce A17 Pro", "Châssis Titane", "ProMotion 120Hz"],
   },
   {
@@ -106,7 +106,7 @@ const APPLE_MODELS: SmartphoneItem[] = [
     badge: "Promotion",
     priceDA: 158000,
     originalPriceDA: 174000,
-    image: "/images/phones/iphone-15.jpg",
+    image: "https://ik.imagekit.io/vcnui50e1l/images/phones/iphone-15.jpg",
     highlights: ["Puce A16 Bionic", "Capteur 48 MP", "Port USB-C"],
   },
   {
@@ -119,7 +119,7 @@ const APPLE_MODELS: SmartphoneItem[] = [
     screenSize: "6.1\"",
     stockStatus: "En stock",
     priceDA: 129000,
-    image: "/images/cat-phones.png",
+    image: "https://ik.imagekit.io/vcnui50e1l/images/cat-phones.png",
     highlights: ["Puce A15 Bionic", "Détection d'accident", "Mode Action"],
   },
   {
@@ -132,7 +132,7 @@ const APPLE_MODELS: SmartphoneItem[] = [
     screenSize: "6.1\"",
     stockStatus: "Stock limité",
     priceDA: 109000,
-    image: "/images/phones/iphone-13.jpg",
+    image: "https://ik.imagekit.io/vcnui50e1l/images/phones/iphone-13.jpg",
     highlights: ["Super Retina XDR", "Double appareil 12 MP", "5G Ultra rapide"],
   },
   {
@@ -146,7 +146,7 @@ const APPLE_MODELS: SmartphoneItem[] = [
     stockStatus: "En stock",
     badge: "Nouveau",
     priceDA: 209000,
-    image: "/images/phones/iphone-15.jpg",
+    image: "https://ik.imagekit.io/vcnui50e1l/images/phones/iphone-15.jpg",
     highlights: ["Grand écran 6.7\"", "Autonomie record", "Puce A18"],
   },
   {
@@ -160,12 +160,13 @@ const APPLE_MODELS: SmartphoneItem[] = [
     stockStatus: "En stock",
     badge: "Nouveau",
     priceDA: 315000,
-    image: "/images/phones/iphone-15-pro.jpg",
-    highlights: ["512 Go ProRes", "Puce A18 Pro", "Garantie 12 Mois"],
+    image: "https://ik.imagekit.io/vcnui50e1l/images/phones/iphone-15-pro.jpg",
+    highlights: ["512 Go ProRes", "Puce A18 Pro", "Garantie de marche : 24 heures"],
   },
 ];
 
 export function smartphoneToStoreProduct(item: SmartphoneItem): Product {
+  const warranty = buildDefaultWarrantyFields(item.brandSlug);
   return {
     id: item.id,
     slug: item.id,
@@ -181,7 +182,7 @@ export function smartphoneToStoreProduct(item: SmartphoneItem): Product {
     reviewCount: 74,
     image: item.image,
     inStock: true,
-    warrantyMonths: getBrandWarrantyMonths(item.brandSlug),
+    ...warranty,
     isPromo: item.badge === "Promotion",
     highlights: item.highlights,
   };
@@ -232,11 +233,11 @@ export function getSmartphoneBrandPageData(brandSlug: string): SmartphoneBrandPa
       badge: idx === 0 ? "Nouveau" : idx === 2 ? "Promotion" : undefined,
       priceDA: 145000 - idx * 24000,
       originalPriceDA: idx === 2 ? 112000 : undefined,
-      image: "/images/cat-phones.png",
+      image: "https://ik.imagekit.io/vcnui50e1l/images/cat-phones.png",
       highlights: [
         "Neuf & Scellé d'origine",
         "Compatibilité 4G/5G Algérie",
-        `Garantie ${getBrandWarrantyMonths(brand.slug)} Mois`,
+        resolveProductWarranty(brand.slug).badgeLabel,
       ],
     }));
 

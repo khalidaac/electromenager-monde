@@ -1,4 +1,5 @@
 import { formatPriceDA } from "@/data/catalog";
+import { resolveProductWarranty } from "@/data/warranty";
 import { getPaymentMethodLabel, formatPriceEURFromDA } from "@/data/currency";
 import { formatWilayaShort } from "@/data/wilayas";
 import type { PurchaseFormula } from "@/types/ecommerce";
@@ -175,11 +176,12 @@ export function printOrderInvoice(order: AdminOrder, settings: AdminSettings): b
     .map((item) => {
       const subtotal = item.product.priceDA * item.quantity;
       const colorBadge = item.selectedColor ? ` (${escapeHtml(item.selectedColor)})` : "";
+      const wInfo = resolveProductWarranty(item.product, "fr");
       return `
         <tr>
           <td>
             <strong>${escapeHtml(item.product.name)}</strong>${colorBadge}<br/>
-            <span class="muted">${escapeHtml(item.product.brand)} • Garantie ${item.product.warrantyMonths} mois</span>
+            <span class="muted">${escapeHtml(item.product.brand)} • ${escapeHtml(wInfo.originLabel)} • ${escapeHtml(wInfo.badgeLabel)}</span>
           </td>
           <td class="right">${item.quantity}</td>
           <td class="right">${escapeHtml(formatDA(item.product.priceDA))}</td>
@@ -285,7 +287,7 @@ export function printOrderInvoice(order: AdminOrder, settings: AdminSettings): b
 
   <div class="footer">
     <div>
-      <strong>Garantie constructeur ${settings.defaultWarrantyMonths} mois incluse</strong><br/>
+      <strong>Garantie des marques locales : 24 mois • Marques importées : garantie de marche de 24 heures</strong><br/>
       Compte BaridiMob officiel : RIP ${escapeHtml(settings.baridimobRip)} (Clé ${escapeHtml(settings.baridimobCle)})
     </div>
     <div style="text-align:right;">

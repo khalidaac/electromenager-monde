@@ -72,6 +72,11 @@ export const BARIDIMOB_OFFICIAL_ACCOUNT = {
   whatsappHref: "https://wa.me/213793722648",
 };
 
+export const STORE_SOCIAL_LINKS = {
+  instagramUrl: "https://www.instagram.com/electromenager_monde_23?hvrq=MW8yNmdqb3BxY3Y3ag==",
+  facebookUrl: "https://www.facebook.com/share/1KjzvSYZqP/?mibextid=wwXIfr",
+};
+
 export function formatWilayaShort(wilaya: string): string {
   return wilaya.replace(/\s*\([^)]*\)\s*/g, "").trim();
 }

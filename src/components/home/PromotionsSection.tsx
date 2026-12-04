@@ -1,13 +1,20 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import { useLocale, useTranslations } from "next-intl";
 import { ArrowRight, Flame, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { Link } from "@/i18n/navigation";
+import type { AppLocale } from "@/i18n/routing";
 import { BRANDS, CATEGORIES, PRODUCTS } from "@/data/catalog";
 import { useStore } from "@/context/StoreContext";
+import { localizeCategory } from "@/lib/i18n/localize";
 import { ProductCard } from "./ProductCard";
 
 export function PromotionsSection() {
+  const t = useTranslations("Promotions");
+  const tCommon = useTranslations("Common");
+  const locale = useLocale() as AppLocale;
+
   const {
     searchQuery,
     setSearchQuery,
@@ -17,7 +24,6 @@ export function PromotionsSection() {
     setActiveBrandFilter,
   } = useStore();
 
-  // Compte à rebours dynamique (2j 14h 25m)
   const [secondsLeft, setSecondsLeft] = useState(2 * 86400 + 14 * 3600 + 25 * 60);
 
   useEffect(() => {
@@ -63,75 +69,70 @@ export function PromotionsSection() {
     const parts: string[] = [];
     if (activeCategoryFilter) {
       const cat = CATEGORIES.find((c) => c.slug === activeCategoryFilter);
-      if (cat) parts.push(`Catégorie : ${cat.name}`);
+      if (cat) parts.push(t("filterCat", { name: localizeCategory(cat, locale).name }));
     }
     if (activeBrandFilter) {
       const brand = BRANDS.find((b) => b.slug === activeBrandFilter);
-      if (brand) parts.push(`Marque : ${brand.name}`);
+      if (brand) parts.push(t("filterBrand", { name: brand.name }));
     }
     if (searchQuery.trim()) {
-      parts.push(`Recherche : « ${searchQuery.trim()} »`);
+      parts.push(t("filterSearch", { query: searchQuery.trim() }));
     }
     return parts.join(" • ");
-  }, [activeCategoryFilter, activeBrandFilter, searchQuery]);
+  }, [activeCategoryFilter, activeBrandFilter, searchQuery, locale, t]);
 
   return (
     <section id="promotions" className="mx-auto max-w-6xl px-4 py-9 sm:px-6 lg:px-8">
-      {/* En-tête Promotions */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1 rounded-full bg-rose-600 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white">
               <Flame className="h-3 w-3" />
-              OFFRES FLASH
+              {t("flashBadge")}
             </span>
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              STOCK LIMITÉ
+              {t("limitedStock")}
             </span>
           </div>
           <h2 className="mt-1.5 text-xl font-extrabold tracking-tight text-[#0B1528] sm:text-2xl">
-            Promotions du Moment
+            {t("title")}
           </h2>
         </div>
 
-        {/* Compte à rebours */}
         <div className="inline-flex items-center gap-2.5 self-start rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2 sm:self-auto">
-          <span className="text-xs font-semibold text-slate-600">Se termine dans :</span>
-          <div className="flex items-center gap-1.5 font-mono text-xs font-extrabold">
+          <span className="text-xs font-semibold text-slate-600">{t("endsIn")}</span>
+          <div dir="ltr" className="flex items-center gap-1.5 font-mono text-xs font-extrabold">
             <span className="rounded-lg bg-white px-2 py-1 text-rose-600 shadow-2xs border border-slate-200/80">
-              {days}j
+              {days}{t("dayShort")}
             </span>
             <span className="text-slate-400">:</span>
             <span className="rounded-lg bg-white px-2 py-1 text-rose-600 shadow-2xs border border-slate-200/80">
-              {hours}h
+              {hours}{t("hourShort")}
             </span>
             <span className="text-slate-400">:</span>
             <span className="rounded-lg bg-white px-2 py-1 text-rose-600 shadow-2xs border border-slate-200/80">
-              {minutes}m
+              {minutes}{t("minShort")}
             </span>
           </div>
         </div>
       </div>
 
-      {/* Grille 4 produits en promotion */}
-      <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-6 grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
         {promoProducts.map((product) => (
           <ProductCard key={product.id} product={product} />
         ))}
       </div>
 
-      {/* Bouton centré vers la page promotions */}
       <div className="mt-7 flex justify-center">
         <Link
           href="/promotions"
           className="inline-flex items-center gap-2 rounded-xl border border-emerald-600 bg-white px-5 py-2.5 text-xs font-bold text-emerald-700 transition-all hover:bg-emerald-50 sm:text-sm"
         >
-          <span>Voir toutes les promotions</span>
-          <ArrowRight className="h-4 w-4" />
+          <span>{t("seeAll")}</span>
+          <ArrowRight className="h-4 w-4 rtl:rotate-180" />
         </Link>
       </div>
 
-      {/* Aperçu dynamique lorsque l'utilisateur recherche ou filtre par catégorie/marque */}
       {hasActiveFilter && (
         <div
           id="catalogue-apercu"
@@ -144,8 +145,7 @@ export function PromotionsSection() {
               </div>
               <div>
                 <h3 className="text-lg font-extrabold text-[#0B1528]">
-                  Sélection filtrée ({filteredProducts.length} appareil
-                  {filteredProducts.length > 1 ? "s" : ""})
+                  {t("activeFilterTitle")} ({t("productsFound", { count: filteredProducts.length })})
                 </h3>
                 <p className="text-xs font-medium text-emerald-800">{activeFilterLabel}</p>
               </div>
@@ -161,12 +161,12 @@ export function PromotionsSection() {
               className="inline-flex items-center gap-1.5 self-start rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer sm:self-auto"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              Réinitialiser les filtres
+              {tCommon("clearFilter")}
             </button>
           </div>
 
           {filteredProducts.length > 0 ? (
-            <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-6 grid grid-cols-2 gap-2.5 sm:gap-5 lg:grid-cols-4">
               {filteredProducts.map((product) => (
                 <ProductCard key={product.id} product={product} />
               ))}
@@ -174,10 +174,7 @@ export function PromotionsSection() {
           ) : (
             <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-8 text-center">
               <p className="text-sm font-semibold text-slate-700">
-                Aucun appareil disponible pour ce filtre pour le moment.
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Essayez une autre catégorie, une autre marque ou réinitialisez la recherche.
+                {tCommon("noResults")}
               </p>
             </div>
           )}

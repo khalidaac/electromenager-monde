@@ -1,9 +1,13 @@
 import type {
+  BrandOrigin,
   CartItem,
   Category,
   OfficialBrand,
   Product,
   PurchaseFormula,
+  TranslationsMap,
+  WarrantyDurationUnit,
+  WarrantyType,
 } from "@/types/ecommerce";
 import type { ConfirmedOrderRecord } from "@/data/orderConfirmation";
 import type { PromoCategoryKey } from "@/data/promotions";
@@ -25,15 +29,63 @@ export type AdminPaymentStatus =
 export interface AdminOrderCustomer {
   fullName: string;
   phone: string;
+  email?: string;
   wilaya: string;
   commune: string;
   address: string;
   instructions: string;
 }
 
+export interface OrderStatusHistoryEntry {
+  id: string;
+  orderId: string;
+  previousStatus?: AdminOrderStatus;
+  newStatus: AdminOrderStatus;
+  note?: string;
+  changedBy?: string;
+  changedAtISO: string;
+}
+
+export interface AdminPaymentRecord {
+  id: string;
+  orderId: string;
+  amountDA: number;
+  amountEUR?: number;
+  currency: "DZD" | "EUR";
+  paymentMethod:
+    | "cod"
+    | "baridimob"
+    | "ccp"
+    | "edahabia"
+    | "visa"
+    | "paypal"
+    | "card"
+    | "store";
+  transactionRef?: string;
+  receiptFileName?: string | null;
+  status: "en_attente" | "confirme" | "refuse" | "rembourse";
+  paidAtISO: string;
+  notes?: string;
+  createdAtISO: string;
+}
+
+export interface StockMovementRecord {
+  id: string;
+  productId: string;
+  orderId?: string;
+  movementType: "entree" | "sortie" | "ajustement" | "reservation" | "annulation";
+  quantityDelta: number;
+  previousQuantity: number;
+  newQuantity: number;
+  reason?: string;
+  createdAtISO: string;
+}
+
 export interface AdminOrder {
   id: string;
   reference: string;
+  customerId?: string;
+  userId?: string;
   createdAtISO: string;
   updatedAtISO: string;
   status: AdminOrderStatus;
@@ -41,11 +93,16 @@ export interface AdminOrder {
   formula: PurchaseFormula;
   customer: AdminOrderCustomer;
   items: CartItem[];
+  subtotalDA?: number;
+  shippingFeeDA?: number;
   totalDA: number;
   paidDA: number;
   remainingDA: number;
+  declaredAdvanceDA?: number;
   currency?: "DZD" | "EUR";
   totalEUR?: number;
+  advanceEUR?: number;
+  restEUR?: number;
   cashPaymentMethod?: ConfirmedOrderRecord["cashPaymentMethod"];
   advancePaymentMethod?: ConfirmedOrderRecord["advancePaymentMethod"];
   balanceMethod?: ConfirmedOrderRecord["balanceMethod"];
@@ -57,7 +114,11 @@ export interface AdminOrder {
   dueDateLabel?: string;
   installmentMonths?: number;
   installmentPaidMonths?: number;
+  preferredInstallmentChannel?: ConfirmedOrderRecord["preferredInstallmentChannel"];
+  statusHistory?: OrderStatusHistoryEntry[];
+  payments?: AdminPaymentRecord[];
   notes?: string;
+  deletedAt?: string | null;
   isDemo: boolean;
   source: "demo" | "storefront" | "admin";
 }
@@ -68,9 +129,16 @@ export interface AdminProduct extends Product {
   lowStockThreshold: number;
   colors: string[];
   gallery: string[];
+  shortDescription?: string;
   description: string;
+  specs?: Record<string, string>;
+  priceEUR?: number;
   subCategorySlug?: string;
+  featured?: boolean;
+  active?: boolean;
+  createdAtISO?: string;
   updatedAtISO: string;
+  deletedAt?: string | null;
   isDemo?: boolean;
 }
 
@@ -82,28 +150,43 @@ export interface AdminSubCategory {
 
 export interface AdminCategory extends Category {
   subCategories: AdminSubCategory[];
+  displayOrder?: number;
   active: boolean;
+  createdAtISO?: string;
   updatedAtISO: string;
+  deletedAt?: string | null;
 }
 
 export interface AdminBrand extends OfficialBrand {
   tagline: string;
   description: string;
+  brandOrigin?: BrandOrigin;
+  warrantyType?: WarrantyType;
+  warrantyDuration?: number;
+  warrantyUnit?: WarrantyDurationUnit;
+  warrantyMonths?: number;
+  categorySlugs?: string[];
   logoUrl?: string;
   website?: string;
   active: boolean;
   featured: boolean;
+  createdAtISO?: string;
   updatedAtISO: string;
+  deletedAt?: string | null;
 }
 
 export interface AdminPromotion {
   id: string;
   slug: string;
   title: string;
+  description?: string;
   brand: string;
   productId?: string;
+  productIds?: string[];
   categoryKey: PromoCategoryKey;
   categoryName: string;
+  discountType?: "percentage" | "fixed_amount";
+  discountValue?: number;
   originalPriceDA: number;
   promoPriceDA: number;
   discountPercent: number;
@@ -114,6 +197,10 @@ export interface AdminPromotion {
   startsAt: string;
   endsAt: string;
   active: boolean;
+  translations?: TranslationsMap;
+  createdAtISO?: string;
+  updatedAtISO?: string;
+  deletedAt?: string | null;
   isDemo?: boolean;
 }
 
@@ -121,11 +208,14 @@ export interface AdminCustomer {
   id: string;
   fullName: string;
   phone: string;
+  email?: string;
   wilaya: string;
   commune: string;
   address: string;
   notes?: string;
   createdAtISO: string;
+  updatedAtISO?: string;
+  deletedAt?: string | null;
   isDemo?: boolean;
 }
 

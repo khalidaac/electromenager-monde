@@ -3,6 +3,8 @@ import {
   loadConfirmedOrder,
   type ConfirmedOrderRecord,
 } from "@/data/orderConfirmation";
+import { resolveProductWarranty } from "@/data/warranty";
+import { toImageKitUrl } from "@/lib/imagekit";
 import { createInitialAdminSnapshot } from "./seed";
 import type { AdminDatabaseSnapshot, AdminOrder } from "./types";
 
@@ -34,46 +36,49 @@ export function convertConfirmedOrderToAdminOrder(
     record.cashPaymentMethod !== undefined &&
     record.cashPaymentMethod !== "cod";
 
-  const paidDA =
-    record.formula === 1
-      ? isCashPrepaid
-        ? record.totalDA
-        : 0
-      : record.formula === 2
-        ? record.advanceDA ?? 0
+  // Ne jamais considérer une commande comme payée uniquement parce qu'un client a sélectionné un moyen de paiement.
+  // Le paiement reste "en_attente" (paidDA = 0) jusqu'à validation ou encaissement effectif côté admin/serveur.
+  const declaredAdvanceDA =
+    record.formula === 2
+      ? Math.max(0, record.advanceDA ?? 0)
+      : isCashPrepaid
+        ? Math.max(0, record.totalDA)
         : 0;
 
+  const paidDA = 0;
   const remainingDA = Math.max(0, record.totalDA - paidDA);
-
-  const paymentStatus =
-    paidDA >= record.totalDA && record.totalDA > 0
-      ? "paye"
-      : paidDA > 0
-        ? "partiel"
-        : "en_attente";
+  const paymentStatus: AdminOrder["paymentStatus"] = "en_attente";
+  const nowISO = record.createdAtISO || new Date().toISOString();
+  const orderId = `sf-${record.reference}`;
 
   return {
-    id: `sf-${record.reference}`,
+    id: orderId,
     reference: record.reference,
-    createdAtISO: record.createdAtISO || new Date().toISOString(),
-    updatedAtISO: record.createdAtISO || new Date().toISOString(),
+    createdAtISO: nowISO,
+    updatedAtISO: nowISO,
     status: "en_attente",
     paymentStatus,
     formula: record.formula,
     customer: {
       fullName: record.fullName,
       phone: record.phone,
+      email: record.email,
       wilaya: record.wilaya,
       commune: record.commune,
       address: record.address,
       instructions: record.instructions,
     },
     items: record.items,
+    subtotalDA: record.totalDA,
+    shippingFeeDA: 0,
     totalDA: record.totalDA,
     paidDA,
     remainingDA,
+    declaredAdvanceDA,
     currency: record.currency,
     totalEUR: record.totalEUR,
+    advanceEUR: record.advanceEUR,
+    restEUR: record.restEUR,
     cashPaymentMethod: record.cashPaymentMethod,
     advancePaymentMethod: record.advancePaymentMethod,
     balanceMethod: record.balanceMethod,
@@ -85,6 +90,17 @@ export function convertConfirmedOrderToAdminOrder(
     dueDateLabel: record.dueDateLabel,
     installmentMonths: record.formula === 3 ? 3 : undefined,
     installmentPaidMonths: record.formula === 3 ? 0 : undefined,
+    preferredInstallmentChannel: record.preferredInstallmentChannel,
+    statusHistory: [
+      {
+        id: `sh-${record.reference}-init`,
+        orderId,
+        newStatus: "en_attente",
+        note: "Commande enregistrée depuis la boutique publique.",
+        changedBy: "client",
+        changedAtISO: nowISO,
+      },
+    ],
     notes: "Commande enregistrée depuis la boutique publique.",
     isDemo: false,
     source: "storefront",
@@ -102,7 +118,103 @@ class LocalStorageAdminRepository implements AdminDataRepository {
       if (raw) {
         const parsed = JSON.parse(raw) as AdminDatabaseSnapshot;
         if (parsed && Array.isArray(parsed.products) && Array.isArray(parsed.orders)) {
-          snapshot = parsed;
+          snapshot = {
+            ...parsed,
+            products: parsed.products.map((p) => {
+              const w = resolveProductWarranty(p);
+              return {
+                ...p,
+                brandOrigin: w.origin,
+                warrantyType: w.warrantyType,
+                warrantyDuration: w.duration,
+                warrantyUnit: w.unit,
+                warrantyMonths: w.warrantyMonthsCompat,
+                image: toImageKitUrl(p.image),
+                gallery: Array.isArray(p.gallery)
+                  ? p.gallery.map(toImageKitUrl)
+                  : [toImageKitUrl(p.image)],
+              };
+            }),
+            categories: Array.isArray(parsed.categories)
+              ? parsed.categories.map((c) => ({
+                  ...c,
+                  image: toImageKitUrl(c.image),
+                }))
+              : fallback.categories,
+            promotions: Array.isArray(parsed.promotions)
+              ? parsed.promotions.map((pr) => ({
+                  ...pr,
+                  image: toImageKitUrl(pr.image),
+                }))
+              : fallback.promotions,
+            orders: parsed.orders.map((o) => ({
+              ...o,
+              items: o.items.map((it) => {
+                const w = resolveProductWarranty(it.product);
+                return {
+                  ...it,
+                  product: {
+                    ...it.product,
+                    brandOrigin: w.origin,
+                    warrantyType: w.warrantyType,
+                    warrantyDuration: w.duration,
+                    warrantyUnit: w.unit,
+                    warrantyMonths: w.warrantyMonthsCompat,
+                    image: toImageKitUrl(it.product.image),
+                  },
+                };
+              }),
+              customer: {
+                ...o.customer,
+                fullName: o.customer.fullName.replace(/\s*\(Démo\)/gi, ""),
+              },
+            })),
+            customers: Array.isArray(parsed.customers)
+              ? parsed.customers.map((c) => ({
+                  ...c,
+                  fullName: c.fullName.replace(/\s*\(Démo\)/gi, ""),
+                }))
+              : fallback.customers,
+            brands: Array.isArray(parsed.brands)
+              ? parsed.brands.map((b) => {
+                  const w = resolveProductWarranty({
+                    brandSlug: b.slug,
+                    brand: b.displayName,
+                    brandOrigin: b.brandOrigin,
+                    warrantyType: b.warrantyType,
+                    warrantyDuration: b.warrantyDuration,
+                    warrantyUnit: b.warrantyUnit,
+                    warrantyMonths: b.warrantyMonths,
+                  });
+                  return {
+                    ...b,
+                    logoUrl: b.logoUrl ? toImageKitUrl(b.logoUrl) : undefined,
+                    description:
+                      typeof b.description === "string"
+                        ? b.description.replace(
+                            /\s*avec garantie constructeur 24 mois\.?/i,
+                            " et garantis."
+                          )
+                        : b.description,
+                    brandOrigin: w.origin,
+                    warrantyType: w.warrantyType,
+                    warrantyDuration: w.duration,
+                    warrantyUnit: w.unit,
+                    warrantyMonths: w.warrantyMonthsCompat,
+                    categorySlugs:
+                      Array.isArray(b.categorySlugs)
+                        ? b.categorySlugs
+                        : Array.from(
+                            new Set(
+                              parsed.products
+                                .filter((p) => p.brandSlug === b.slug)
+                                .map((p) => p.categorySlug)
+                            )
+                          ),
+                  };
+                })
+              : fallback.brands,
+          };
         }
       } else {
         localStorage.setItem(ADMIN_DB_STORAGE_KEY, JSON.stringify(fallback));

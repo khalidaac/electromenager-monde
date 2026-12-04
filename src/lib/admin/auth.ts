@@ -10,17 +10,23 @@ export const DEMO_ADMIN_CREDENTIALS = {
 };
 
 /**
- * Contrat d'authentification prêt pour une migration vers Supabase Auth
- * (ex: supabase.auth.signInWithPassword / signOut / getSession côté serveur ou middleware).
+ * Service d'authentification administrateur avec vérification côté serveur
+ * via cookie HttpOnly signé et prise en charge Supabase Auth.
+ * Le localStorage sert uniquement de cache d'affichage UI et ne suffit jamais
+ * pour appeler les routes `/api/admin/*`.
  */
 export interface AdminAuthService {
   getSession(): AdminSession | null;
-  signIn(email: string, password: string): Promise<{ ok: true; session: AdminSession } | { ok: false; error: string }>;
+  restoreServerSession(): Promise<AdminSession | null>;
+  signIn(
+    email: string,
+    password: string
+  ): Promise<{ ok: true; session: AdminSession } | { ok: false; error: string }>;
   signInDemo(): Promise<AdminSession>;
   signOut(): Promise<void>;
 }
 
-class LocalDemoAdminAuthService implements AdminAuthService {
+class ServerBackedAdminAuthService implements AdminAuthService {
   getSession(): AdminSession | null {
     if (typeof window === "undefined") return null;
     try {
@@ -34,6 +40,33 @@ class LocalDemoAdminAuthService implements AdminAuthService {
     }
   }
 
+  async restoreServerSession(): Promise<AdminSession | null> {
+    if (typeof window === "undefined") return null;
+    try {
+      const res = await fetch("/api/admin/auth", {
+        method: "GET",
+        cache: "no-store",
+        credentials: "include",
+      });
+      if (!res.ok) {
+        this.clearLocalSession();
+        return null;
+      }
+      const data = (await res.json()) as {
+        authenticated?: boolean;
+        session?: AdminSession | null;
+      };
+      if (data.authenticated && data.session) {
+        this.persistSession(data.session);
+        return data.session;
+      }
+      this.clearLocalSession();
+      return null;
+    } catch {
+      return this.getSession();
+    }
+  }
+
   async signIn(
     email: string,
     password: string
@@ -42,50 +75,73 @@ class LocalDemoAdminAuthService implements AdminAuthService {
     const cleanPassword = password.trim();
 
     if (!cleanEmail || !cleanPassword) {
-      return { ok: false, error: "Veuillez saisir votre adresse email et votre mot de passe." };
-    }
-
-    if (
-      cleanEmail === DEMO_ADMIN_CREDENTIALS.email.toLowerCase() &&
-      cleanPassword === DEMO_ADMIN_CREDENTIALS.password
-    ) {
-      const session: AdminSession = {
-        id: "admin-demo-1",
-        email: DEMO_ADMIN_CREDENTIALS.email,
-        name: DEMO_ADMIN_CREDENTIALS.name,
-        role: DEMO_ADMIN_CREDENTIALS.role,
-        loggedInAtISO: new Date().toISOString(),
-        provider: "demo",
+      return {
+        ok: false,
+        error: "Veuillez saisir votre adresse email et votre mot de passe.",
       };
-      this.persistSession(session);
-      return { ok: true, session };
     }
 
-    return {
-      ok: false,
-      error: "Identifiants incorrects. Utilisez les identifiants de démonstration affichés ci-dessous.",
-    };
+    try {
+      const res = await fetch("/api/admin/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ email: cleanEmail, password: cleanPassword }),
+      });
+      const payload = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        session?: AdminSession;
+        error?: string;
+      };
+
+      if (!res.ok || !payload.ok || !payload.session) {
+        return {
+          ok: false,
+          error: payload.error || "Identifiants administrateur invalides.",
+        };
+      }
+
+      this.persistSession(payload.session);
+      return { ok: true, session: payload.session };
+    } catch {
+      return {
+        ok: false,
+        error: "Impossible de joindre le serveur d'authentification.",
+      };
+    }
   }
 
   async signInDemo(): Promise<AdminSession> {
-    const session: AdminSession = {
-      id: "admin-demo-1",
-      email: DEMO_ADMIN_CREDENTIALS.email,
-      name: DEMO_ADMIN_CREDENTIALS.name,
-      role: DEMO_ADMIN_CREDENTIALS.role,
-      loggedInAtISO: new Date().toISOString(),
-      provider: "demo",
-    };
-    this.persistSession(session);
-    return session;
+    const res = await fetch("/api/admin/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ demo: true }),
+    });
+
+    if (res.ok) {
+      const payload = (await res.json().catch(() => ({}))) as {
+        session?: AdminSession;
+      };
+      if (payload.session) {
+        this.persistSession(payload.session);
+        return payload.session;
+      }
+    }
+
+    throw new Error("Connexion démonstration refusée par le serveur.");
   }
 
   async signOut(): Promise<void> {
+    this.clearLocalSession();
     if (typeof window === "undefined") return;
     try {
-      localStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
+      await fetch("/api/admin/auth", {
+        method: "DELETE",
+        credentials: "include",
+      });
     } catch {
-      // Ignore storage errors
+      // Ignore network errors on sign out
     }
   }
 
@@ -97,6 +153,15 @@ class LocalDemoAdminAuthService implements AdminAuthService {
       // Ignore storage errors
     }
   }
+
+  private clearLocalSession(): void {
+    if (typeof window === "undefined") return;
+    try {
+      localStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+  }
 }
 
-export const adminAuthService: AdminAuthService = new LocalDemoAdminAuthService();
+export const adminAuthService: AdminAuthService = new ServerBackedAdminAuthService();

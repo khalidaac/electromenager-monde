@@ -1,6 +1,6 @@
 import type { Category, Product } from "@/types/ecommerce";
 import { ALL_CATEGORIES, CATEGORIES, PRODUCTS } from "./catalog";
-import { getBrandWarrantyMonths, hasAlgeria24MWarranty } from "./warranty";
+import { buildDefaultWarrantyFields, resolveProductWarranty } from "./warranty";
 
 export interface CategorySubFilter {
   slug: string;
@@ -54,7 +54,7 @@ const REFRIGERATOR_ITEMS: CategoryListingItem[] = [
     cashPriceDZD: 185000,
     installmentPriceDZD: 231250,
     monthlyDZD: 19270,
-    image: "/images/cat-fridge.png",
+    image: "https://ik.imagekit.io/vcnui50e1l/images/cat-fridge.png",
     categorySlug: "refrigerateurs",
     highlights: ["580 Litres", "Twin Cooling Plus", "Compresseur Digital Inverter"],
   },
@@ -70,7 +70,7 @@ const REFRIGERATOR_ITEMS: CategoryListingItem[] = [
     cashPriceDZD: 295000,
     installmentPriceDZD: 368750,
     monthlyDZD: 30730,
-    image: "/images/hero-kitchen.png",
+    image: "https://ik.imagekit.io/vcnui50e1l/images/hero-kitchen.png",
     categorySlug: "refrigerateurs",
     highlights: ["601 Litres", "Panneau InstaView™", "LinearCooling™"],
   },
@@ -86,7 +86,7 @@ const REFRIGERATOR_ITEMS: CategoryListingItem[] = [
     cashPriceDZD: 210000,
     installmentPriceDZD: 262500,
     monthlyDZD: 21875,
-    image: "/images/cat-freezer.png",
+    image: "https://ik.imagekit.io/vcnui50e1l/images/cat-freezer.png",
     categorySlug: "refrigerateurs",
     highlights: ["505 Litres", "Zone VitaFresh 0°C", "Inox Anti-traces"],
   },
@@ -102,7 +102,7 @@ const REFRIGERATOR_ITEMS: CategoryListingItem[] = [
     cashPriceDZD: 129000,
     installmentPriceDZD: 161250,
     monthlyDZD: 13438,
-    image: "/images/cat-fridge.png",
+    image: "https://ik.imagekit.io/vcnui50e1l/images/cat-fridge.png",
     categorySlug: "refrigerateurs",
     highlights: ["520 Litres", "Tropicalisé T3", "Afficheur Digital LED"],
   },
@@ -118,7 +118,7 @@ const REFRIGERATOR_ITEMS: CategoryListingItem[] = [
     cashPriceDZD: 115000,
     installmentPriceDZD: 143750,
     monthlyDZD: 11980,
-    image: "/images/cat-freezer.png",
+    image: "https://ik.imagekit.io/vcnui50e1l/images/cat-freezer.png",
     categorySlug: "refrigerateurs",
     highlights: ["450 Litres", "HarvestFresh™", "Compresseur ProSmart™"],
   },
@@ -134,7 +134,7 @@ const REFRIGERATOR_ITEMS: CategoryListingItem[] = [
     cashPriceDZD: 168000,
     installmentPriceDZD: 210000,
     monthlyDZD: 17500,
-    image: "/images/hero-kitchen.png",
+    image: "https://ik.imagekit.io/vcnui50e1l/images/hero-kitchen.png",
     categorySlug: "refrigerateurs",
     highlights: ["480 Litres", "Capteurs 6th SENSE", "Total NoFrost"],
   },
@@ -150,7 +150,7 @@ const REFRIGERATOR_ITEMS: CategoryListingItem[] = [
     cashPriceDZD: 98000,
     installmentPriceDZD: 122500,
     monthlyDZD: 10210,
-    image: "/images/cat-fridge.png",
+    image: "https://ik.imagekit.io/vcnui50e1l/images/cat-fridge.png",
     categorySlug: "refrigerateurs",
     highlights: ["380 Litres", "Ultra Silencieux 39 dB", "Classe A++"],
   },
@@ -166,7 +166,7 @@ const REFRIGERATOR_ITEMS: CategoryListingItem[] = [
     cashPriceDZD: 179000,
     installmentPriceDZD: 223750,
     monthlyDZD: 18645,
-    image: "/images/cat-freezer.png",
+    image: "https://ik.imagekit.io/vcnui50e1l/images/cat-freezer.png",
     categorySlug: "refrigerateurs",
     highlights: ["490 Litres", "Zone Convertible", "PureFlat Design"],
   },
@@ -182,7 +182,7 @@ const REFRIGERATOR_ITEMS: CategoryListingItem[] = [
     cashPriceDZD: 39000,
     installmentPriceDZD: 48750,
     monthlyDZD: 4065,
-    image: "/images/cat-fridge.png",
+    image: "https://ik.imagekit.io/vcnui50e1l/images/cat-fridge.png",
     categorySlug: "refrigerateurs",
     highlights: ["95 Litres", "Format Compact", "Faible Consommation"],
   },
@@ -198,7 +198,7 @@ const REFRIGERATOR_ITEMS: CategoryListingItem[] = [
     cashPriceDZD: 84000,
     installmentPriceDZD: 105000,
     monthlyDZD: 8750,
-    image: "/images/cat-freezer.png",
+    image: "https://ik.imagekit.io/vcnui50e1l/images/cat-freezer.png",
     categorySlug: "refrigerateurs",
     highlights: ["300 Litres", "7 Tiroirs Transparents", "Alarme Porte Ouverte"],
   },
@@ -219,7 +219,7 @@ export function categoryItemToStoreProduct(item: CategoryListingItem, categoryNa
     reviewCount: 68,
     image: item.image,
     inStock: true,
-    warrantyMonths: getBrandWarrantyMonths(item.brand),
+    ...buildDefaultWarrantyFields(item.brand),
     isPromo: item.imageBadge.includes("PROMO"),
     highlights: item.highlights,
   };
@@ -256,7 +256,7 @@ export function getCategoryListingData(slug: string): CategoryListingData | null
   const generatedItems: CategoryListingItem[] =
     matching.length >= 4
       ? matching.map((p, idx) => {
-          const wMonths = p.warrantyMonths ?? getBrandWarrantyMonths(p.brandSlug);
+          const wInfo = resolveProductWarranty(p);
           return {
             id: p.id,
             brand: p.brand.toUpperCase(),
@@ -264,7 +264,12 @@ export function getCategoryListingData(slug: string): CategoryListingData | null
             specsLine: p.highlights.join(" • "),
             subCategorySlug: idx % 2 === 0 ? "populaire" : "premium",
             stockBadge: idx % 2 === 0 ? "En stock" : "Expédition 24h",
-            imageBadge: idx === 1 ? "TOP VENTE" : `GARANTIE ${wMonths}M`,
+            imageBadge:
+              idx === 1
+                ? "TOP VENTE"
+                : wInfo.isLocal
+                  ? "GARANTIE 24 MOIS"
+                  : "MARCHE 24H",
             imageBadgeTone: idx === 1 ? "emerald" : "dark",
             cashPriceDZD: p.priceDA,
             installmentPriceDZD: Math.round(p.priceDA * 1.25),
@@ -301,12 +306,12 @@ export function getCategoryListingData(slug: string): CategoryListingData | null
             .slice(0, Math.max(4, 8 - matching.length))
             .map((tpl, i) => {
               const installment = Math.round(tpl.price * 1.25);
-              const wMonths = hasAlgeria24MWarranty(tpl.brand) ? 24 : 12;
+              const wInfo = resolveProductWarranty(tpl.brand);
               return {
                 id: `${slug}-${tpl.brand.toLowerCase().replace(/\s+/g, "-")}-${i}`,
                 brand: tpl.brand,
                 name: `${category.name} ${tpl.brand.split(" ")[0]} ${tpl.suffix}`,
-                specsLine: `${category.name} certifié • Garantie ${wMonths} Mois • Livraison 58 Wilayas`,
+                specsLine: `${category.name} certifié • ${wInfo.badgeLabel} • Livraison 58 Wilayas`,
                 subCategorySlug: tpl.sub,
                 stockBadge: i % 2 === 0 ? "En stock 58 Wilayas" : "Expédition 24h",
                 imageBadge: tpl.badge,
@@ -316,7 +321,7 @@ export function getCategoryListingData(slug: string): CategoryListingData | null
                 monthlyDZD: Math.round(installment / 12),
                 image: baseImage,
                 categorySlug: slug,
-                highlights: ["Neuf & Scellé", `Garantie ${wMonths} Mois`, "SAV National 58 Wilayas"],
+                highlights: ["Neuf & Scellé", wInfo.badgeLabel, "Livraison 58 Wilayas"],
               };
             }),
         ];

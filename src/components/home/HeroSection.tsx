@@ -1,88 +1,117 @@
 "use client";
 
-import React from "react";
-import { ArrowRight, LayoutGrid, ShieldCheck, Truck } from "lucide-react";
+import React, { useState } from "react";
+import { useTranslations } from "next-intl";
+import {
+  ArrowRight,
+  CreditCard,
+  LayoutGrid,
+  ShieldCheck,
+  Store,
+  Truck,
+} from "lucide-react";
+
+const FACADE_IMAGE_URL =
+  "https://ik.imagekit.io/vcnui50e1l/images/facade-magasin.jpg";
+const FACADE_IMAGE_FALLBACK = "/images/facade-magasin.jpg";
 
 export function HeroSection() {
+  const t = useTranslations("Hero");
+  const [facadeSrc, setFacadeSrc] = useState(FACADE_IMAGE_URL);
+
   return (
     <section className="mx-auto max-w-6xl px-4 pt-4 pb-6 sm:px-6 lg:px-8">
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0B1528] via-[#0F1F36] to-[#0B3538] px-5 py-6 shadow-lg sm:px-8 sm:py-7 lg:px-10 lg:py-8">
-        {/* Halo décoratif discret */}
+      <div className="relative overflow-hidden rounded-2xl border border-emerald-400/20 bg-gradient-to-br from-[#081326] via-[#0B1B31] to-[#082B2E] px-5 py-6 shadow-xl sm:px-8 sm:py-7 lg:px-10 lg:py-8">
+        {/* Ligne lumineuse discrète inspirée du bandeau vert de la façade */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-emerald-500/15 blur-3xl"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-emerald-400/80 to-transparent"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-28 left-1/3 h-64 w-64 rounded-full bg-teal-400/10 blur-3xl"
+          className="pointer-events-none absolute -end-24 -top-24 h-64 w-64 rounded-full bg-emerald-500/12 blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-24 start-1/3 h-56 w-56 rounded-full bg-teal-400/8 blur-3xl"
         />
 
         <div className="relative grid grid-cols-1 items-center gap-6 lg:grid-cols-12 lg:gap-8">
-          {/* Colonne gauche : Texte + CTA */}
+          {/* Partie gauche : identité et présentation de l'enseigne */}
           <div className="lg:col-span-6 space-y-4">
-            <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl lg:text-[32px] lg:leading-[1.16]">
-              L&apos;Électroménager de référence à portée de main en Algérie.
+            <div className="inline-flex items-center rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-emerald-300 sm:text-[11px]">
+              <span>{t("badge")}</span>
+            </div>
+
+            <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl lg:text-[34px] lg:leading-[1.14]">
+              {t("title")}
             </h1>
 
-            <p className="max-w-xl text-xs leading-relaxed text-slate-300 sm:text-sm">
-              Équipez votre maison avec les plus grandes marques mondiales (Samsung, LG,
-              Bosch, Condor…). Profitez d&apos;appareils 100 % authentiques garantis jusqu&apos;à
-              24 mois (marques officielles en Algérie), livrés chez vous dans les 58 wilayas.
+            <p className="max-w-xl text-xs leading-relaxed text-slate-200/90 sm:text-sm">
+              {t("subtitle")}
             </p>
 
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+            <div className="flex flex-col gap-2.5 pt-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
               <a
                 href="#categories"
-                className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-emerald-600/25 transition-all hover:bg-emerald-500 hover:-translate-y-0.5 sm:text-sm"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-emerald-600/20 transition-all hover:bg-emerald-500 sm:w-auto sm:text-sm"
               >
                 <LayoutGrid className="h-4 w-4" />
-                <span>Découvrir les produits</span>
+                <span>{t("ctaProducts")}</span>
               </a>
               <a
-                href="#promotions"
-                className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/10 sm:text-sm"
+                href="#qui-sommes-nous"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/5 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/10 sm:w-auto sm:text-sm"
               >
-                <span>Voir les promotions</span>
-                <ArrowRight className="h-4 w-4 text-emerald-400" />
+                <span>{t("ctaAbout")}</span>
+                <ArrowRight className="h-4 w-4 text-emerald-400 rtl:rotate-180" />
               </a>
+            </div>
+
+            {/* Éléments complémentaires discrets */}
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-white/10 pt-3.5 text-[11px] font-medium text-slate-300">
+              <span className="inline-flex items-center gap-1.5">
+                <Truck className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                <span>{t("infoDelivery")}</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                <span>{t("infoWarranty")}</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <CreditCard className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                <span>{t("infoPayments")}</span>
+              </span>
             </div>
           </div>
 
-          {/* Colonne droite : Visuel encadré */}
+          {/* Partie droite : photographie réelle de la façade Électroménager Monde */}
           <div className="lg:col-span-6">
-            <div className="relative overflow-hidden rounded-2xl border border-white/15 bg-white/[0.06] p-2 shadow-xl backdrop-blur-xs">
-              <div className="relative aspect-[16/9] w-full overflow-hidden rounded-xl bg-slate-900">
+            <div className="overflow-hidden rounded-2xl border border-white/15 bg-white/[0.05] p-1.5 shadow-2xl sm:p-2">
+              <div className="relative w-full overflow-hidden rounded-xl bg-[#081326]">
                 <img
-                  src="/images/hero-kitchen.png"
-                  alt="Cuisine moderne équipée d'un réfrigérateur multi-portes en inox"
-                  className="h-full w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
+                  src={facadeSrc}
+                  alt={t("facadeAlt")}
+                  onError={() => {
+                    if (facadeSrc !== FACADE_IMAGE_FALLBACK) {
+                      setFacadeSrc(FACADE_IMAGE_FALLBACK);
+                    }
+                  }}
+                  className="block w-full h-auto object-contain"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0B1528]/75 via-transparent to-transparent" />
+              </div>
 
-                {/* Bandeau inférieur incrusté */}
-                <div className="absolute bottom-2.5 left-2.5 right-2.5 flex flex-col gap-2 rounded-xl border border-white/15 bg-[#0B1528]/85 px-3.5 py-2.5 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between">
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-bold text-white">
-                      Réfrigérateur Multi-Portes Inverter 580L
-                    </p>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-3 text-[10px] text-slate-300">
-                      <span className="inline-flex items-center gap-1">
-                        <Truck className="h-3 w-3 text-emerald-400" />
-                        Livraison 58 Wilayas
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <ShieldCheck className="h-3 w-3 text-emerald-400" />
-                        Garantie 24 Mois
-                      </span>
-                    </div>
-                  </div>
-                  <a
-                    href="#promotions"
-                    className="inline-flex shrink-0 items-center justify-center rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-emerald-500"
-                  >
-                    Voir l&apos;offre
-                  </a>
-                </div>
+              <div className="mt-1.5 flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#081326]/90 px-3 py-2 text-[11px] text-slate-200">
+                <span className="inline-flex min-w-0 items-center gap-1.5 truncate font-medium">
+                  <Store className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                  <span className="truncate">{t("facadeCaption")}</span>
+                </span>
+                <span
+                  dir="ltr"
+                  className="shrink-0 font-extrabold tracking-tight text-white"
+                >
+                  Électroménager<span className="text-emerald-400">Monde</span>
+                </span>
               </div>
             </div>
           </div>

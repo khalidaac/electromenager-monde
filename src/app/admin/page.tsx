@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import {
   AlertTriangle,
   ArrowRight,
@@ -19,11 +20,20 @@ import { SalesCharts } from "@/components/admin/SalesCharts";
 import { FormulaBadge, OrderStatusBadge, PaymentStatusBadge } from "@/components/admin/StatusBadge";
 import { OrderDetailDrawer } from "@/components/admin/OrderDetailDrawer";
 import { useAdmin } from "@/lib/admin/AdminContext";
-import { formatDA, formatDateFR, getStockLevel } from "@/lib/admin/utils";
+import { useAdminI18n } from "@/lib/admin/AdminI18nContext";
+import { getStockLevel } from "@/lib/admin/utils";
+import {
+  formatLocalizedDate,
+  formatLocalizedPriceDA,
+  localizeProduct,
+  localizeWilaya,
+} from "@/lib/i18n/localize";
 import type { AdminOrder } from "@/lib/admin/types";
 
 export default function AdminOverviewPage() {
   const { orders, products, customers, promotions } = useAdmin();
+  const { adminLocale } = useAdminI18n();
+  const t = useTranslations("Admin.overview");
   const [selectedOrder, setSelectedOrder] = useState<AdminOrder | null>(null);
 
   const metrics = useMemo(() => {
@@ -72,8 +82,8 @@ export default function AdminOverviewPage() {
 
   return (
     <AdminShell
-      title="Vue d'ensemble"
-      subtitle="Pilotage en temps réel d'Électroménager Monde — Chiffre d'affaires, commandes, clients et stocks."
+      title={t("title")}
+      subtitle={t("subtitle")}
       actions={
         <>
           <Link
@@ -81,14 +91,14 @@ export default function AdminOverviewPage() {
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-[#0B1528] hover:bg-slate-50"
           >
             <ShoppingBag className="h-3.5 w-3.5 text-emerald-600" />
-            Gérer les commandes
+            {t("manageOrders")}
           </Link>
           <Link
             href="/admin/produits"
             className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700"
           >
             <Package className="h-3.5 w-3.5" />
-            Catalogue produits
+            {t("productCatalog")}
           </Link>
         </>
       }
@@ -97,55 +107,53 @@ export default function AdminOverviewPage() {
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200/80 bg-emerald-50/70 px-4 py-3 text-xs">
         <div className="flex items-center gap-2.5 text-emerald-950">
           <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-extrabold uppercase text-white">
-            Info
+            {t("infoTag")}
           </span>
-          <span>
-            Le catalogue affiché provient des données réelles du site. Les commandes marquées{" "}
-            <strong>DÉMO</strong> sont des exemples de démonstration ; toute commande passée sur
-            la boutique est automatiquement enregistrée ici.
-          </span>
+          <span>{t("infoBanner")}</span>
         </div>
         <span className="font-bold text-emerald-800">
-          Encaissé : {formatDA(metrics.collectedDA)} • À percevoir :{" "}
-          {formatDA(metrics.remainingDA)}
+          {t("collectedRemaining", {
+            collected: formatLocalizedPriceDA(metrics.collectedDA, adminLocale),
+            remaining: formatLocalizedPriceDA(metrics.remainingDA, adminLocale),
+          })}
         </span>
       </div>
 
       {/* KPIs principaux */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          title="Chiffre d'affaires"
-          value={formatDA(metrics.revenueDA)}
+          title={t("kpiRevenue")}
+          value={formatLocalizedPriceDA(metrics.revenueDA, adminLocale)}
           trend="+14.2%"
           trendDirection="up"
-          subtitle="commandes actives"
+          subtitle={t("kpiRevenueSub")}
           icon={Banknote}
           accent="emerald"
         />
         <StatCard
-          title="Commandes totales"
+          title={t("kpiOrders")}
           value={String(metrics.totalOrders)}
-          trend={`${metrics.pendingCount} en attente`}
+          trend={t("kpiPendingTrend", { count: metrics.pendingCount })}
           trendDirection={metrics.pendingCount > 0 ? "neutral" : "up"}
-          subtitle="3 formules actives"
+          subtitle={t("kpiOrdersSub")}
           icon={ShoppingBag}
           accent="amber"
         />
         <StatCard
-          title="Clients enregistrés"
+          title={t("kpiCustomers")}
           value={String(metrics.totalCustomers)}
-          trend="58 wilayas"
+          trend={t("kpiCustomersTrend")}
           trendDirection="up"
-          subtitle="base locale"
+          subtitle={t("kpiCustomersSub")}
           icon={Users}
           accent="sky"
         />
         <StatCard
-          title="Produits au catalogue"
+          title={t("kpiProducts")}
           value={String(metrics.totalProducts)}
-          trend={`${metrics.lowOrOutProducts.length} alerte(s) stock`}
+          trend={t("kpiProductsTrend", { count: metrics.lowOrOutProducts.length })}
           trendDirection={metrics.lowOrOutProducts.length > 0 ? "down" : "up"}
-          subtitle={`${metrics.activePromos} promos actives`}
+          subtitle={t("kpiProductsSub", { count: metrics.activePromos })}
           icon={Package}
           accent="navy"
         />
@@ -163,30 +171,30 @@ export default function AdminOverviewPage() {
           <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
             <div>
               <h2 className="text-sm font-extrabold text-[#0B1528]">
-                Dernières commandes
+                {t("recentOrders")}
               </h2>
               <p className="text-xs text-slate-500">
-                Cliquez sur une ligne pour consulter le détail, imprimer la facture ou contacter sur WhatsApp
+                {t("recentOrdersSub")}
               </p>
             </div>
             <Link
               href="/admin/commandes"
               className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 hover:text-emerald-700"
             >
-              Tout voir <ArrowRight className="h-3.5 w-3.5" />
+              {t("viewAll")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
             </Link>
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-start text-xs">
               <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 <tr>
-                  <th className="px-4 py-3">Réf.</th>
-                  <th className="px-4 py-3">Client / Wilaya</th>
-                  <th className="px-4 py-3">Formule</th>
-                  <th className="px-4 py-3">Montant</th>
-                  <th className="px-4 py-3">Statut</th>
-                  <th className="px-4 py-3 text-right">Action</th>
+                  <th className="px-4 py-3">{t("colRef")}</th>
+                  <th className="px-4 py-3">{t("colCustomerWilaya")}</th>
+                  <th className="px-4 py-3">{t("colFormula")}</th>
+                  <th className="px-4 py-3">{t("colAmount")}</th>
+                  <th className="px-4 py-3">{t("colStatus")}</th>
+                  <th className="px-4 py-3 text-end">{t("colAction")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -197,30 +205,26 @@ export default function AdminOverviewPage() {
                     className="transition-colors hover:bg-slate-50/90 cursor-pointer"
                   >
                     <td className="px-4 py-3 font-extrabold text-[#0B1528] whitespace-nowrap">
-                      <div>{order.reference}</div>
+                      <div dir="ltr">{order.reference}</div>
                       <div className="text-[10px] font-normal text-slate-400">
-                        {formatDateFR(order.createdAtISO)}
+                        {formatLocalizedDate(order.createdAtISO, adminLocale)}
                       </div>
                     </td>
                     <td className="px-4 py-3">
-                      <div className="font-bold text-[#0B1528] flex items-center gap-1.5">
+                      <div className="font-bold text-[#0B1528]">
                         {order.customer.fullName}
-                        {order.isDemo && (
-                          <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[9px] font-extrabold text-amber-800">
-                            DÉMO
-                          </span>
-                        )}
                       </div>
                       <div className="text-[11px] text-slate-500">
-                        {order.customer.wilaya} • {order.customer.phone}
+                        {localizeWilaya(order.customer.wilaya, adminLocale)} •{" "}
+                        <span dir="ltr">{order.customer.phone}</span>
                       </div>
                     </td>
                     <td className="px-4 py-3">
                       <FormulaBadge formula={order.formula} />
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">
-                      <div className="font-extrabold text-[#0B1528]">
-                        {formatDA(order.totalDA)}
+                      <div className="font-extrabold text-[#0B1528]" dir="ltr">
+                        {formatLocalizedPriceDA(order.totalDA, adminLocale)}
                       </div>
                       <div className="mt-0.5">
                         <PaymentStatusBadge status={order.paymentStatus} />
@@ -229,7 +233,7 @@ export default function AdminOverviewPage() {
                     <td className="px-4 py-3">
                       <OrderStatusBadge status={order.status} />
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-3 text-end">
                       <button
                         type="button"
                         onClick={(e) => {
@@ -239,7 +243,7 @@ export default function AdminOverviewPage() {
                         className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-bold text-[#0B1528] hover:bg-slate-100 cursor-pointer"
                       >
                         <Eye className="h-3.5 w-3.5" />
-                        Détails
+                        {t("details")}
                       </button>
                     </td>
                   </tr>
@@ -256,23 +260,24 @@ export default function AdminOverviewPage() {
               <div className="flex items-center gap-2">
                 <Boxes className="h-4.5 w-4.5 text-rose-500" />
                 <h3 className="text-sm font-extrabold text-[#0B1528]">
-                  Alertes de stock
+                  {t("stockAlerts")}
                 </h3>
               </div>
               <Link
                 href="/admin/stocks"
                 className="text-xs font-bold text-emerald-600 hover:underline"
               >
-                Gérer
+                {t("manage")}
               </Link>
             </div>
 
             <div className="mt-4 space-y-2.5">
               {metrics.lowOrOutProducts.length === 0 ? (
-                <p className="text-xs text-slate-500">Tous les produits sont bien approvisionnés.</p>
+                <p className="text-xs text-slate-500">{t("allStocked")}</p>
               ) : (
                 metrics.lowOrOutProducts.slice(0, 4).map((p) => {
                   const isOut = p.stockQuantity <= 0;
+                  const localized = localizeProduct(p, adminLocale);
                   return (
                     <div
                       key={p.id}
@@ -285,7 +290,7 @@ export default function AdminOverviewPage() {
                           }`}
                         />
                         <span className="truncate font-semibold text-[#0B1528]">
-                          {p.name}
+                          {localized.name}
                         </span>
                       </div>
                       <span
@@ -295,7 +300,9 @@ export default function AdminOverviewPage() {
                             : "bg-amber-100 text-amber-800"
                         }`}
                       >
-                        {isOut ? "Rupture" : `${p.stockQuantity} restants`}
+                        {isOut
+                          ? t("outOfStock")
+                          : t("remainingUnits", { count: p.stockQuantity })}
                       </span>
                     </div>
                   );
@@ -308,20 +315,22 @@ export default function AdminOverviewPage() {
             <div className="flex items-center gap-2">
               <Clock className="h-4.5 w-4.5 text-emerald-600" />
               <h3 className="text-sm font-extrabold text-[#0B1528]">
-                Top Wilayas (Commandes)
+                {t("topWilayas")}
               </h3>
             </div>
             <div className="mt-4 space-y-3">
               {topWilayas.map((w) => (
                 <div key={w.wilaya} className="flex items-center justify-between text-xs">
                   <div>
-                    <p className="font-bold text-[#0B1528]">{w.wilaya}</p>
+                    <p className="font-bold text-[#0B1528]">
+                      {localizeWilaya(w.wilaya, adminLocale)}
+                    </p>
                     <p className="text-[11px] text-slate-500">
-                      {w.count} commande{w.count > 1 ? "s" : ""}
+                      {t("ordersCount", { count: w.count })}
                     </p>
                   </div>
-                  <span className="font-extrabold text-emerald-700">
-                    {formatDA(w.totalDA)}
+                  <span className="font-extrabold text-emerald-700" dir="ltr">
+                    {formatLocalizedPriceDA(w.totalDA, adminLocale)}
                   </span>
                 </div>
               ))}

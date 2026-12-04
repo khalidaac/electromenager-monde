@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import {
   CheckCircle2,
   CreditCard,
@@ -16,6 +17,8 @@ import {
   XCircle,
 } from "lucide-react";
 import { useAdmin } from "@/lib/admin/AdminContext";
+import { WarrantyBadge } from "@/components/ui/WarrantyBadge";
+import { useAdminI18n } from "@/lib/admin/AdminI18nContext";
 import type {
   AdminOrder,
   AdminOrderStatus,
@@ -23,13 +26,18 @@ import type {
 } from "@/lib/admin/types";
 import {
   buildAdminWhatsAppUrl,
-  formatDA,
-  formatDateFR,
-  FORMULA_META,
   ORDER_STATUS_META,
   printOrderInvoice,
 } from "@/lib/admin/utils";
-import { formatEUR, formatPriceEURFromDA, getPaymentMethodLabel } from "@/data/currency";
+import { formatPriceEURFromDA } from "@/data/currency";
+import {
+  formatLocalizedDate,
+  formatLocalizedEUR,
+  formatLocalizedPriceDA,
+  getLocalizedPaymentMethodLabel,
+  localizeProduct,
+  localizeWilaya,
+} from "@/lib/i18n/localize";
 import { FormulaBadge, OrderStatusBadge, PaymentStatusBadge } from "./StatusBadge";
 
 interface OrderDetailDrawerProps {
@@ -40,11 +48,17 @@ interface OrderDetailDrawerProps {
 export function OrderDetailDrawer({ order, onClose }: OrderDetailDrawerProps) {
   const {
     settings,
+    products,
     updateOrderStatus,
     updateOrderPayment,
     updateOrderNotes,
     deleteOrder,
   } = useAdmin();
+  const { adminLocale } = useAdminI18n();
+  const t = useTranslations("Admin.drawer");
+  const tStatus = useTranslations("Admin.status");
+  const tBadges = useTranslations("Admin.badges");
+  const tCommon = useTranslations("Admin.common");
 
   const [paidInput, setPaidInput] = useState("0");
   const [paymentStatus, setPaymentStatus] = useState<AdminPaymentStatus>("en_attente");
@@ -61,7 +75,8 @@ export function OrderDetailDrawer({ order, onClose }: OrderDetailDrawerProps) {
 
   if (!order) return null;
 
-  const formulaInfo = FORMULA_META[order.formula];
+  const formulaDescKey =
+    order.formula === 1 ? "f1Desc" : order.formula === 2 ? "f2Desc" : "f3Desc";
   const whatsappUrl = buildAdminWhatsAppUrl(order);
 
   const handleSavePayment = (e: React.FormEvent) => {
@@ -84,29 +99,22 @@ export function OrderDetailDrawer({ order, onClose }: OrderDetailDrawerProps) {
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-lg font-extrabold text-[#0B1528]">
-                Commande {order.reference}
+                {t("orderTitle", { ref: order.reference })}
               </h2>
-              {order.isDemo && (
-                <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold uppercase text-amber-700">
-                  Données Démo
-                </span>
-              )}
               <OrderStatusBadge status={order.status} />
             </div>
             <p className="mt-1 text-xs text-slate-500">
-              Créée le {formatDateFR(order.createdAtISO, true)} • Source :{" "}
-              {order.source === "storefront"
-                ? "Boutique en ligne"
-                : order.source === "admin"
-                  ? "Saisie Admin"
-                  : "Démonstration"}
+              {t("createdOn", {
+                date: formatLocalizedDate(order.createdAtISO, adminLocale, true),
+                source: order.source === "admin" ? t("sourceAdmin") : t("sourceStore"),
+              })}
             </p>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fermer le détail commande"
+            aria-label={t("closeAria")}
             className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
           >
             <X className="h-5 w-5" />
@@ -124,7 +132,7 @@ export function OrderDetailDrawer({ order, onClose }: OrderDetailDrawerProps) {
                 className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700 cursor-pointer"
               >
                 <CheckCircle2 className="h-3.5 w-3.5" />
-                Confirmer la commande
+                {t("confirmOrder")}
               </button>
             )}
 
@@ -135,7 +143,7 @@ export function OrderDetailDrawer({ order, onClose }: OrderDetailDrawerProps) {
                 className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 cursor-pointer"
               >
                 <XCircle className="h-3.5 w-3.5" />
-                Annuler
+                {t("cancelOrder")}
               </button>
             )}
 
@@ -146,7 +154,7 @@ export function OrderDetailDrawer({ order, onClose }: OrderDetailDrawerProps) {
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#25D366] px-3 py-2 text-xs font-bold text-white hover:brightness-95"
             >
               <MessageCircle className="h-3.5 w-3.5" />
-              WhatsApp Client
+              {t("whatsappClient")}
             </a>
 
             <button
@@ -155,14 +163,14 @@ export function OrderDetailDrawer({ order, onClose }: OrderDetailDrawerProps) {
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-[#0B1528] hover:bg-slate-100 cursor-pointer"
             >
               <Printer className="h-3.5 w-3.5" />
-              Imprimer facture
+              {t("printInvoice")}
             </button>
           </div>
 
           {/* Changement de statut */}
           <div className="rounded-2xl border border-slate-200 p-4">
             <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-500">
-              Statut de traitement
+              {t("processingStatus")}
             </label>
             <div className="flex flex-wrap gap-2">
               {(Object.keys(ORDER_STATUS_META) as AdminOrderStatus[]).map((st) => (
@@ -176,7 +184,7 @@ export function OrderDetailDrawer({ order, onClose }: OrderDetailDrawerProps) {
                       : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
                   }`}
                 >
-                  {ORDER_STATUS_META[st].label}
+                  {tStatus(st)}
                 </button>
               ))}
             </div>
@@ -187,13 +195,14 @@ export function OrderDetailDrawer({ order, onClose }: OrderDetailDrawerProps) {
             <div className="rounded-2xl border border-slate-200 p-4 space-y-2">
               <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
                 <User className="h-3.5 w-3.5 text-emerald-600" />
-                Client
+                {t("clientLabel")}
               </div>
               <p className="text-sm font-extrabold text-[#0B1528]">
                 {order.customer.fullName}
               </p>
               <a
                 href={`tel:${order.customer.phone.replace(/\s+/g, "")}`}
+                dir="ltr"
                 className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:underline"
               >
                 <Phone className="h-3.5 w-3.5" />
@@ -204,17 +213,17 @@ export function OrderDetailDrawer({ order, onClose }: OrderDetailDrawerProps) {
             <div className="rounded-2xl border border-slate-200 p-4 space-y-1.5">
               <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
                 <MapPin className="h-3.5 w-3.5 text-emerald-600" />
-                Adresse &amp; Wilaya
+                {t("addressWilaya")}
               </div>
               <p className="text-sm font-extrabold text-[#0B1528]">
-                {order.customer.wilaya}
+                {localizeWilaya(order.customer.wilaya, adminLocale)}
               </p>
               <p className="text-xs text-slate-600">
                 {order.customer.commune} — {order.customer.address}
               </p>
               {order.customer.instructions && (
                 <p className="text-[11px] italic text-slate-500">
-                  Note livraison : {order.customer.instructions}
+                  {t("deliveryNote", { note: order.customer.instructions })}
                 </p>
               )}
             </div>
@@ -226,7 +235,7 @@ export function OrderDetailDrawer({ order, onClose }: OrderDetailDrawerProps) {
               <div className="flex items-center gap-2">
                 <CreditCard className="h-4 w-4 text-emerald-600" />
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Formule &amp; Montants
+                  {t("formulaAmounts")}
                 </span>
               </div>
               <div className="flex items-center gap-2">
@@ -236,39 +245,48 @@ export function OrderDetailDrawer({ order, onClose }: OrderDetailDrawerProps) {
             </div>
 
             <p className="text-xs text-slate-600">
-              {formulaInfo.description}
-              {order.cashPaymentMethod && ` • ${getPaymentMethodLabel(order.cashPaymentMethod)}`}
-              {order.advancePaymentMethod && ` • Avance : ${getPaymentMethodLabel(order.advancePaymentMethod)}`}
+              {tBadges(formulaDescKey)}
+              {order.cashPaymentMethod &&
+                ` • ${getLocalizedPaymentMethodLabel(order.cashPaymentMethod, adminLocale)}`}
+              {order.advancePaymentMethod &&
+                t("advancePrefix", {
+                  method: getLocalizedPaymentMethodLabel(
+                    order.advancePaymentMethod,
+                    adminLocale
+                  ),
+                })}
             </p>
 
             {order.currency === "EUR" && (
               <div className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-bold text-sky-900">
-                Commande facturée en Euros (€) :{" "}
-                {order.totalEUR !== undefined
-                  ? formatEUR(order.totalEUR)
-                  : formatPriceEURFromDA(order.totalDA)}
+                {t("eurBilled", {
+                  amount:
+                    order.totalEUR !== undefined
+                      ? formatLocalizedEUR(order.totalEUR, adminLocale)
+                      : formatPriceEURFromDA(order.totalDA),
+                })}
               </div>
             )}
 
             <div className="grid grid-cols-3 gap-3 rounded-xl bg-slate-50 p-3">
               <div>
-                <p className="text-[10px] font-bold uppercase text-slate-500">Total</p>
-                <p className="text-sm font-extrabold text-[#0B1528]">
-                  {formatDA(order.totalDA)}
+                <p className="text-[10px] font-bold uppercase text-slate-500">{t("total")}</p>
+                <p className="text-sm font-extrabold text-[#0B1528]" dir="ltr">
+                  {formatLocalizedPriceDA(order.totalDA, adminLocale)}
                 </p>
               </div>
               <div>
-                <p className="text-[10px] font-bold uppercase text-slate-500">Payé</p>
-                <p className="text-sm font-extrabold text-emerald-700">
-                  {formatDA(order.paidDA)}
+                <p className="text-[10px] font-bold uppercase text-slate-500">{t("paid")}</p>
+                <p className="text-sm font-extrabold text-emerald-700" dir="ltr">
+                  {formatLocalizedPriceDA(order.paidDA, adminLocale)}
                 </p>
               </div>
               <div>
                 <p className="text-[10px] font-bold uppercase text-slate-500">
-                  Reste à payer
+                  {t("remaining")}
                 </p>
-                <p className="text-sm font-extrabold text-rose-600">
-                  {formatDA(order.remainingDA)}
+                <p className="text-sm font-extrabold text-rose-600" dir="ltr">
+                  {formatLocalizedPriceDA(order.remainingDA, adminLocale)}
                 </p>
               </div>
             </div>
@@ -276,16 +294,17 @@ export function OrderDetailDrawer({ order, onClose }: OrderDetailDrawerProps) {
             {order.baridimobPayer && (
               <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 text-xs space-y-1">
                 <p className="font-bold text-emerald-900">
-                  Informations émetteur BaridiMob :
+                  {t("baridimobSenderTitle")}
                 </p>
                 <p className="text-emerald-800">
-                  Titulaire : <strong>{order.baridimobPayer.senderAccountName}</strong> •
-                  Tél : <strong>{order.baridimobPayer.senderPhone}</strong>
+                  {t("holderPrefix")} <strong>{order.baridimobPayer.senderAccountName}</strong> •{" "}
+                  {t("phonePrefix")}{" "}
+                  <strong dir="ltr">{order.baridimobPayer.senderPhone}</strong>
                 </p>
-                <p className="font-mono text-emerald-900">
+                <p className="font-mono text-emerald-900" dir="ltr">
                   RIP : {order.baridimobPayer.senderRip}
                   {order.baridimobPayer.transactionRef
-                    ? ` • Réf : ${order.baridimobPayer.transactionRef}`
+                    ? ` • Ref : ${order.baridimobPayer.transactionRef}`
                     : ""}
                 </p>
               </div>
@@ -293,9 +312,15 @@ export function OrderDetailDrawer({ order, onClose }: OrderDetailDrawerProps) {
 
             {order.formula === 3 && (
               <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-3 text-xs text-teal-900">
-                <strong>Dossier Facilité 3 mois (0 % intérêt)</strong> — Mensualité
-                estimée : <strong>{formatDA(Math.round(order.totalDA / 3))}</strong>
-                {order.dueDateLabel ? ` • Échéance max : ${order.dueDateLabel}` : ""}
+                {t("faciliteNotice", {
+                  monthly: formatLocalizedPriceDA(
+                    Math.round(order.totalDA / 3),
+                    adminLocale
+                  ),
+                })}
+                {order.dueDateLabel
+                  ? t("dueDatePrefix", { date: order.dueDateLabel })
+                  : ""}
               </div>
             )}
 
@@ -305,10 +330,11 @@ export function OrderDetailDrawer({ order, onClose }: OrderDetailDrawerProps) {
             >
               <div>
                 <label className="mb-1 block text-[11px] font-bold text-slate-600">
-                  Montant encaissé (DA)
+                  {t("amountCollectedDA")}
                 </label>
                 <input
                   type="number"
+                  dir="ltr"
                   min={0}
                   max={order.totalDA}
                   value={paidInput}
@@ -319,7 +345,7 @@ export function OrderDetailDrawer({ order, onClose }: OrderDetailDrawerProps) {
 
               <div>
                 <label className="mb-1 block text-[11px] font-bold text-slate-600">
-                  Statut paiement
+                  {t("paymentStatus")}
                 </label>
                 <select
                   value={paymentStatus}
@@ -328,10 +354,10 @@ export function OrderDetailDrawer({ order, onClose }: OrderDetailDrawerProps) {
                   }
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-[#0B1528] focus:border-emerald-600 focus:outline-none"
                 >
-                  <option value="en_attente">En attente</option>
-                  <option value="partiel">Partiel (Avance)</option>
-                  <option value="paye">Payé intégralement</option>
-                  <option value="rembourse">Remboursé</option>
+                  <option value="en_attente">{t("paidEnAttente")}</option>
+                  <option value="partiel">{t("paidPartiel")}</option>
+                  <option value="paye">{t("paidFull")}</option>
+                  <option value="rembourse">{t("paidRefunded")}</option>
                 </select>
               </div>
 
@@ -341,24 +367,24 @@ export function OrderDetailDrawer({ order, onClose }: OrderDetailDrawerProps) {
                   className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#0B1528] px-3 py-2 text-xs font-bold text-white hover:bg-slate-800 cursor-pointer"
                 >
                   <Save className="h-3.5 w-3.5" />
-                  Mettre à jour
+                  {t("updateBtn")}
                 </button>
               </div>
 
               {order.formula === 3 && (
                 <div className="sm:col-span-3">
                   <label className="mb-1 block text-[11px] font-bold text-slate-600">
-                    Mensualités réglées (sur 3 mois)
+                    {t("installmentsPaid")}
                   </label>
                   <select
                     value={paidMonths}
                     onChange={(e) => setPaidMonths(e.target.value)}
                     className="w-full sm:w-56 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-[#0B1528]"
                   >
-                    <option value="0">0 / 3 mois payé</option>
-                    <option value="1">1 / 3 mois payé</option>
-                    <option value="2">2 / 3 mois payés</option>
-                    <option value="3">3 / 3 mois soldé</option>
+                    <option value="0">{t("months0")}</option>
+                    <option value="1">{t("months1")}</option>
+                    <option value="2">{t("months2")}</option>
+                    <option value="3">{t("months3")}</option>
                   </select>
                 </div>
               )}
@@ -369,55 +395,71 @@ export function OrderDetailDrawer({ order, onClose }: OrderDetailDrawerProps) {
           <div className="rounded-2xl border border-slate-200 p-4 space-y-3">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
               <Package className="h-4 w-4 text-emerald-600" />
-              Produits commandés ({order.items.reduce((s, i) => s + i.quantity, 0)})
+              {t("orderedProducts", {
+                count: order.items.reduce((s, i) => s + i.quantity, 0),
+              })}
             </div>
 
             <div className="divide-y divide-slate-100">
-              {order.items.map((item, idx) => (
-                <div
-                  key={`${item.product.id}-${idx}`}
-                  className="flex items-center gap-3 py-2.5"
-                >
-                  <img
-                    src={item.product.image}
-                    alt={item.product.name}
-                    className="h-12 w-14 shrink-0 rounded-xl border border-slate-200 bg-slate-50 object-cover"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-bold text-[#0B1528]">
-                      {item.product.name}
-                    </p>
-                    <p className="text-[11px] text-slate-500">
-                      {item.product.brand}
-                      {item.selectedColor ? ` • ${item.selectedColor}` : ""} • Qté :{" "}
-                      <strong>{item.quantity}</strong>
-                    </p>
+              {order.items.map((item, idx) => {
+                const catalogMatch = products.find((p) => p.id === item.product.id);
+                const localized = localizeProduct(catalogMatch ?? item.product, adminLocale);
+                return (
+                  <div
+                    key={`${item.product.id}-${idx}`}
+                    className="flex items-center gap-3 py-2.5"
+                  >
+                    <img
+                      src={item.product.image}
+                      alt={localized.name}
+                      className="h-12 w-14 shrink-0 rounded-xl border border-slate-200 bg-slate-50 object-cover"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-bold text-[#0B1528]">
+                        {localized.name}
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        {item.product.brand}
+                        {item.selectedColor ? ` • ${item.selectedColor}` : ""} • {t("qty")}{" "}
+                        <strong>{item.quantity}</strong>
+                      </p>
+                      <div className="mt-1">
+                        <WarrantyBadge
+                          warrantyInput={catalogMatch ?? item.product}
+                          locale={adminLocale}
+                          variant="rule"
+                        />
+                      </div>
+                    </div>
+                    <div className="text-end text-xs font-extrabold text-[#0B1528]" dir="ltr">
+                      {formatLocalizedPriceDA(
+                        item.product.priceDA * item.quantity,
+                        adminLocale
+                      )}
+                    </div>
                   </div>
-                  <div className="text-right text-xs font-extrabold text-[#0B1528]">
-                    {formatDA(item.product.priceDA * item.quantity)}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 
           {/* Note interne */}
           <div className="rounded-2xl border border-slate-200 p-4 space-y-2">
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
-              Note interne back-office
+              {t("internalNote")}
             </label>
             <textarea
               rows={2}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Ajouter une note de suivi (livreur, vérification BaridiMob, rappel client...)"
+              placeholder={t("internalNotePlaceholder")}
               className="w-full rounded-xl border border-slate-200 p-3 text-xs text-[#0B1528] focus:border-emerald-600 focus:outline-none"
             />
             <div className="flex items-center justify-between">
               <button
                 type="button"
                 onClick={() => {
-                  if (window.confirm(`Supprimer la commande ${order.reference} ?`)) {
+                  if (window.confirm(t("deleteConfirm", { ref: order.reference }))) {
                     deleteOrder(order.id);
                     onClose();
                   }
@@ -425,7 +467,7 @@ export function OrderDetailDrawer({ order, onClose }: OrderDetailDrawerProps) {
                 className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50 cursor-pointer"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                Supprimer
+                {tCommon("delete")}
               </button>
               <button
                 type="button"
@@ -433,7 +475,7 @@ export function OrderDetailDrawer({ order, onClose }: OrderDetailDrawerProps) {
                 className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-bold text-[#0B1528] hover:bg-slate-200 cursor-pointer"
               >
                 <Save className="h-3.5 w-3.5" />
-                Enregistrer la note
+                {t("saveNote")}
               </button>
             </div>
           </div>

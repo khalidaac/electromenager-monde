@@ -6,7 +6,11 @@ import { ALL_BRANDS } from "./catalog";
 import { PHONE_BRANDS } from "./phoneBrands";
 import { getSmartphoneBrandPageData } from "./phoneBrandCatalog";
 import { PROMO_ITEMS, promoToStoreProduct } from "./promotions";
-import { getBrandWarrantyMonths, hasAlgeria24MWarranty } from "./warranty";
+import {
+  buildDefaultWarrantyFields,
+  resolveProductWarranty,
+  type ResolvedProductWarranty,
+} from "./warranty";
 
 export interface ProductGalleryImage {
   src: string;
@@ -130,15 +134,15 @@ const FLAGSHIP_SAMSUNG_FRIDGE: ProductDetailData = {
   advanceDepositDA: 25000,
   installmentMonths: [100000, 50000, 35000],
   deliveryBadge: "LIVRAISON 58 WILAYAS",
-  warrantyBadge: "Garantie Officielle 24 Mois",
+  warrantyBadge: "Garantie 24 mois",
   techBadge: "SpaceMax™ 580L • Twin Cooling Plus",
   description:
     "Découvrez le Samsung SpaceMax™ offrant 580 litres de capacité dans des dimensions standards grâce à ses parois ultra-fines hautement isolantes. Sa Technologie Twin Cooling Plus™ garantit une fraîcheur optimale sans mélange d'odeurs et son compresseur Digital Inverter silencieux et économique.",
   gallery: [
-    { src: "/images/cat-fridge.png", label: "Vue de face" },
-    { src: "/images/hero-kitchen.png", label: "Intérieur SpaceMax" },
-    { src: "/images/cat-freezer.png", label: "Profil & Fiche" },
-    { src: "/images/cat-fridge.png", label: "Contrôle Digital" },
+    { src: "https://ik.imagekit.io/vcnui50e1l/images/cat-fridge.png", label: "Vue de face" },
+    { src: "https://ik.imagekit.io/vcnui50e1l/images/hero-kitchen.png", label: "Intérieur SpaceMax" },
+    { src: "https://ik.imagekit.io/vcnui50e1l/images/cat-freezer.png", label: "Profil & Fiche" },
+    { src: "https://ik.imagekit.io/vcnui50e1l/images/cat-fridge.png", label: "Contrôle Digital" },
   ],
   specs: [
     {
@@ -211,7 +215,7 @@ const FLAGSHIP_SAMSUNG_FRIDGE: ProductDetailData = {
       cashPriceDA: 210000,
       installmentPriceDA: 262500,
       monthlyDA: 21875,
-      image: "/images/hero-kitchen.png",
+      image: "https://ik.imagekit.io/vcnui50e1l/images/hero-kitchen.png",
     },
     {
       slug: "ref-bosch-vitafresh-505",
@@ -221,7 +225,7 @@ const FLAGSHIP_SAMSUNG_FRIDGE: ProductDetailData = {
       cashPriceDA: 128000,
       installmentPriceDA: 160000,
       monthlyDA: 13333,
-      image: "/images/cat-freezer.png",
+      image: "https://ik.imagekit.io/vcnui50e1l/images/cat-freezer.png",
     },
     {
       slug: "ref-beko-harvestfresh-450",
@@ -231,7 +235,7 @@ const FLAGSHIP_SAMSUNG_FRIDGE: ProductDetailData = {
       cashPriceDA: 89000,
       installmentPriceDA: 111250,
       monthlyDA: 9270,
-      image: "/images/cat-fridge.png",
+      image: "https://ik.imagekit.io/vcnui50e1l/images/cat-fridge.png",
     },
     {
       slug: "ref-whirlpool-6sense-480",
@@ -241,7 +245,7 @@ const FLAGSHIP_SAMSUNG_FRIDGE: ProductDetailData = {
       cashPriceDA: 132000,
       installmentPriceDA: 165000,
       monthlyDA: 13750,
-      image: "/images/hero-kitchen.png",
+      image: "https://ik.imagekit.io/vcnui50e1l/images/hero-kitchen.png",
     },
   ],
   storeProduct: {
@@ -256,8 +260,12 @@ const FLAGSHIP_SAMSUNG_FRIDGE: ProductDetailData = {
     monthlyPriceDA: 15416,
     rating: 4.9,
     reviewCount: 124,
-    image: "/images/cat-fridge.png",
+    image: "https://ik.imagekit.io/vcnui50e1l/images/cat-fridge.png",
     inStock: true,
+    brandOrigin: "local",
+    warrantyType: "local_24m",
+    warrantyDuration: 24,
+    warrantyUnit: "months",
     warrantyMonths: 24,
     isPromo: false,
     highlights: ["580 Litres", "Twin Cooling Plus", "Digital Inverter"],
@@ -268,8 +276,7 @@ function buildGenericSpecs(
   categoryName: string,
   brand: string,
   highlights: string[],
-  warrantyMonths: number,
-  isAlgeria24M: boolean
+  warrantyInfo: ResolvedProductWarranty
 ): ProductSpecCard[] {
   return [
     {
@@ -288,7 +295,7 @@ function buildGenericSpecs(
       iconKey: "motor",
       rows: [
         { label: "État :", value: "100 % Neuf & Scellé" },
-        { label: "Origine :", value: "Distributeur officiel Algérie", highlight: true },
+        { label: "Origine :", value: warrantyInfo.originLabel, highlight: true },
         { label: "Fiabilité :", value: "Composants longue durée" },
       ],
     },
@@ -304,19 +311,19 @@ function buildGenericSpecs(
     },
     {
       categoryLabel: "GARANTIE & SAV",
-      headline: `${warrantyMonths} Mois ${isAlgeria24M ? "Constructeur" : "Vendeur"}`,
+      headline: warrantyInfo.badgeLabel,
       iconKey: "size",
       rows: [
         {
-          label: "Couverture :",
-          value: isAlgeria24M
-            ? "Marque officielle en Algérie (58 Wilayas)"
-            : "Garantie vendeur 12 mois (58 Wilayas)",
+          label: "Condition :",
+          value: warrantyInfo.ruleLabel,
           highlight: true,
         },
         {
-          label: "Pièces & main-d'œuvre :",
-          value: isAlgeria24M ? "Ateliers agréés officiels" : "Support technique boutique",
+          label: warrantyInfo.isLocal ? "Prise en charge :" : "Vérification :",
+          value: warrantyInfo.isLocal
+            ? "Ateliers agréés officiels (58 Wilayas)"
+            : "24h après réception pour vérifier la marche",
         },
         { label: "Facture :", value: "Officielle TTC fournie" },
       ],
@@ -371,14 +378,13 @@ function collectAllProductEntries(): ProductDetailData[] {
         image: other.image,
       }));
 
-    const wMonths = p.warrantyMonths ?? getBrandWarrantyMonths(p.brandSlug || p.brand);
-    const isAlgeria24M = wMonths >= 24 && hasAlgeria24MWarranty(p.brandSlug || p.brand);
+    const wInfo = resolveProductWarranty(p);
 
     const detail: ProductDetailData = {
       slug: p.slug,
       id: p.id,
       brand: p.brand.toUpperCase(),
-      brandTag: `${p.brand.toUpperCase()} • Modèle Certifié`,
+      brandTag: `${p.brand.toUpperCase()} • ${wInfo.originLabel}`,
       name: p.name,
       reference: `Réf : ${p.id.toUpperCase().slice(0, 14)}`,
       categorySlug: p.categorySlug,
@@ -390,24 +396,25 @@ function collectAllProductEntries(): ProductDetailData[] {
       advanceDepositDA: deposit,
       installmentMonths: [first, second, third],
       deliveryBadge: "LIVRAISON 58 WILAYAS",
-      warrantyBadge: isAlgeria24M
-        ? "Garantie Officielle 24 Mois (Algérie)"
-        : `Garantie ${wMonths} Mois`,
+      warrantyBadge: wInfo.badgeLabel,
       techBadge: (extraTags ?? p.highlights).slice(0, 2).join(" • ") || p.categoryName,
-      description: `${p.name} de la marque ${p.brand}. Appareil 100 % neuf et scellé d'usine, livré avec ${
-        isAlgeria24M
-          ? "garantie constructeur officielle de 24 mois (marque disponible avec réseau SAV en Algérie)"
-          : `garantie de ${wMonths} mois`
-      } et livraison sécurisée dans les 58 wilayas d'Algérie.`,
+      description: `${p.name} de la marque ${p.brand}. Appareil 100 % neuf et scellé d'usine — ${wInfo.explanation} Livraison sécurisée dans les 58 wilayas d'Algérie.`,
       gallery: [
         { src: p.image, label: "Vue principale" },
         { src: p.image, label: "Vue détaillée" },
         { src: p.image, label: "Profil & Fiche" },
         { src: p.image, label: "Finitions" },
       ],
-      specs: buildGenericSpecs(p.categoryName, p.brand, p.highlights, wMonths, isAlgeria24M),
+      specs: buildGenericSpecs(p.categoryName, p.brand, p.highlights, wInfo),
       similarProducts: similar,
-      storeProduct: p,
+      storeProduct: {
+        ...p,
+        brandOrigin: wInfo.origin,
+        warrantyType: wInfo.warrantyType,
+        warrantyDuration: wInfo.duration,
+        warrantyUnit: wInfo.unit,
+        warrantyMonths: wInfo.warrantyMonthsCompat,
+      },
     };
 
     for (const k of keys) {
@@ -444,7 +451,7 @@ function collectAllProductEntries(): ProductDetailData[] {
           reviewCount: 72,
           image: item.image,
           inStock: true,
-          warrantyMonths: getBrandWarrantyMonths(item.brand),
+          ...buildDefaultWarrantyFields(item.brand),
           isPromo: false,
           highlights: item.highlights,
         },
@@ -471,7 +478,7 @@ function collectAllProductEntries(): ProductDetailData[] {
         reviewCount: 64,
         image: item.image,
         inStock: true,
-        warrantyMonths: getBrandWarrantyMonths(item.brandSlug),
+        ...buildDefaultWarrantyFields(item.brandSlug),
         isPromo: false,
         highlights: item.specsLine.split("•").map((s) => s.trim()),
       });
@@ -497,7 +504,7 @@ function collectAllProductEntries(): ProductDetailData[] {
         reviewCount: 78,
         image: m.image,
         inStock: true,
-        warrantyMonths: getBrandWarrantyMonths(m.brandSlug),
+        ...buildDefaultWarrantyFields(m.brandSlug),
         isPromo: m.badge === "Promotion",
         highlights: m.highlights,
       });

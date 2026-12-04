@@ -1,4 +1,5 @@
 import type { CartItem, PurchaseFormula } from "@/types/ecommerce";
+import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
 
 export interface EdahabiaPayerInfo {
   cardNumber: string;
@@ -27,6 +28,8 @@ export interface ConfirmedOrderRecord {
   createdAtISO: string;
   fullName: string;
   phone: string;
+  email?: string;
+  saveToAccount?: boolean;
   wilaya: string;
   commune: string;
   address: string;
@@ -89,6 +92,33 @@ export function saveConfirmedOrder(order: ConfirmedOrderRecord): void {
     localStorage.setItem(CAPTURED_ORDERS_STORAGE_KEY, JSON.stringify([order, ...deduped]));
   } catch {
     // Ignore localStorage restrictions
+  }
+
+  // Enregistre également la commande dans Supabase Postgres (avec session client si connecté)
+  if (typeof window !== "undefined") {
+    (async () => {
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+      try {
+        const supabase = getSupabaseBrowserClient();
+        const { data } = (await supabase?.auth.getSession()) ?? { data: { session: null } };
+        if (data.session?.access_token) {
+          headers.Authorization = `Bearer ${data.session.access_token}`;
+        }
+      } catch {
+        // Commande invité si aucune session disponible
+      }
+
+      await fetch("/api/orders", {
+        method: "POST",
+        headers,
+        body: JSON.stringify(order),
+        keepalive: true,
+      });
+    })().catch(() => {
+      // Fallback local conservé en cas d'indisponibilité réseau
+    });
   }
 }
 

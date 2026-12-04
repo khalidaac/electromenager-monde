@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import Link from "next/link";
+import { useLocale, useTranslations } from "next-intl";
 import {
   ArrowLeftRight,
   ArrowRight,
@@ -19,11 +19,14 @@ import {
   Wind,
   X,
 } from "lucide-react";
+import { Link } from "@/i18n/navigation";
+import type { AppLocale } from "@/i18n/routing";
 import type { BrandCategoryTab, BrandCatalogItem, BrandDetailConfig } from "@/data/brandDetails";
-import { formatPriceDZD, toStoreProduct } from "@/data/brandDetails";
+import { toStoreProduct } from "@/data/brandDetails";
+import { formatLocalizedPriceDA } from "@/lib/i18n/localize";
 import { useStore } from "@/context/StoreContext";
 import { BrandLogoMark } from "./BrandLogoMark";
-import { hasAlgeria24MWarranty } from "@/data/warranty";
+import { resolveProductWarranty } from "@/data/warranty";
 
 function CategoryTabIcon({ iconKey }: { iconKey: BrandCategoryTab["iconKey"] }) {
   switch (iconKey) {
@@ -43,6 +46,10 @@ function CategoryTabIcon({ iconKey }: { iconKey: BrandCategoryTab["iconKey"] }) 
 }
 
 export function BrandDetailClient({ config }: { config: BrandDetailConfig }) {
+  const t = useTranslations("BrandsPage");
+  const tCommon = useTranslations("Common");
+  const tCart = useTranslations("Cart");
+  const locale = useLocale() as AppLocale;
   const { brand, heroBadge, heroTitle, heroDescription, heroImage, categories, products, offers, otherBrands } =
     config;
   const { addToCart } = useStore();
@@ -250,24 +257,21 @@ export function BrandDetailClient({ config }: { config: BrandDetailConfig }) {
                   <div className="mt-3.5 space-y-2">
                     <div className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2">
                       <span className="block text-[10px] font-medium text-slate-500">
-                        Paiement Comptant
+                        {tCart("formula1Title")}
                       </span>
-                      <span className="block text-base font-extrabold tracking-tight text-[#0B1528]">
-                        {formatPriceDZD(item.cashPriceDZD)}
+                      <span className="ltr-keep block text-base font-extrabold tracking-tight text-[#0B1528]">
+                        {formatLocalizedPriceDA(item.cashPriceDZD, locale)}
                       </span>
                     </div>
 
                     <div className="flex items-center justify-between rounded-xl border border-emerald-100 bg-emerald-50/75 px-3 py-2">
                       <div className="leading-tight">
                         <span className="block text-[10px] font-bold text-emerald-700">
-                          Facilité (+25%)
-                        </span>
-                        <span className="block text-[9px] text-emerald-600">
-                          Achat en plusieurs fois
+                          {tCart("formula3Title")}
                         </span>
                       </div>
-                      <span className="text-xs font-extrabold text-emerald-800">
-                        {formatPriceDZD(item.installmentPriceDZD)}
+                      <span className="ltr-keep text-xs font-extrabold text-emerald-800">
+                        {formatLocalizedPriceDA(item.installmentPriceDZD, locale)}
                       </span>
                     </div>
 
@@ -276,12 +280,12 @@ export function BrandDetailClient({ config }: { config: BrandDetailConfig }) {
                         href={`/produits/${item.id}`}
                         className="flex flex-1 items-center justify-center rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white transition-colors hover:bg-emerald-700"
                       >
-                        Voir le produit
+                        {tCommon("viewProduct")}
                       </Link>
                       <button
                         type="button"
                         onClick={() => handleQuickAdd(item)}
-                        aria-label={`Ajouter ${item.name} au panier`}
+                        aria-label={tCommon("addToCart")}
                         className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition-colors hover:border-emerald-500 hover:bg-emerald-50 hover:text-emerald-700 cursor-pointer"
                       >
                         <ShoppingCart className="h-4 w-4" />
@@ -363,17 +367,17 @@ export function BrandDetailClient({ config }: { config: BrandDetailConfig }) {
                 <div className="mt-4 space-y-2.5">
                   <div className="rounded-xl border border-slate-100 bg-slate-50 px-3.5 py-2.5 space-y-1">
                     <div className="flex items-baseline justify-between">
-                      <span className="text-xs text-slate-500">Comptant :</span>
-                      <span className="text-base font-extrabold text-[#0B1528]">
-                        {formatPriceDZD(offer.cashPriceDZD)}
+                      <span className="text-xs text-slate-500">{tCart("formula1Title")}</span>
+                      <span className="ltr-keep text-base font-extrabold text-[#0B1528]">
+                        {formatLocalizedPriceDA(offer.cashPriceDZD, locale)}
                       </span>
                     </div>
                     <div className="flex items-baseline justify-between text-xs">
                       <span className="font-semibold text-emerald-700">
-                        Facilité (+25%) :
+                        {tCart("formula3Title")}
                       </span>
-                      <span className="font-bold text-emerald-700">
-                        {formatPriceDZD(offer.installmentPriceDZD)}
+                      <span className="ltr-keep font-bold text-emerald-700">
+                        {formatLocalizedPriceDA(offer.installmentPriceDZD, locale)}
                       </span>
                     </div>
                   </div>
@@ -385,7 +389,7 @@ export function BrandDetailClient({ config }: { config: BrandDetailConfig }) {
                       className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white transition-colors hover:bg-emerald-700 cursor-pointer"
                     >
                       <ShoppingCart className="h-3.5 w-3.5" />
-                      <span>Commander en express</span>
+                      <span>{tCommon("addToCart")}</span>
                     </button>
                     <a
                       href="tel:+213793722648"
@@ -478,9 +482,7 @@ export function BrandDetailClient({ config }: { config: BrandDetailConfig }) {
                 {other.popularTitle || other.displayName}
               </h3>
               <p className="mt-1 text-[11px] text-slate-500">
-                {hasAlgeria24MWarranty(other.slug)
-                  ? "Garantie officielle 24 Mois • SAV Algérie"
-                  : "Garantie 12 Mois • Produit certifié"}
+                {resolveProductWarranty(other.slug, locale).ruleLabel}
               </p>
               <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-emerald-600">
                 Découvrir la marque
@@ -535,18 +537,18 @@ export function BrandDetailClient({ config }: { config: BrandDetailConfig }) {
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                   <span className="block text-[10px] font-medium text-slate-500">
-                    Paiement Comptant
+                    {tCart("formula1Title")}
                   </span>
-                  <span className="text-base font-extrabold text-[#0B1528]">
-                    {formatPriceDZD(quickViewItem.cashPriceDZD)}
+                  <span className="ltr-keep text-base font-extrabold text-[#0B1528]">
+                    {formatLocalizedPriceDA(quickViewItem.cashPriceDZD, locale)}
                   </span>
                 </div>
                 <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
                   <span className="block text-[10px] font-bold text-emerald-700">
-                    Facilité (+25%)
+                    {tCart("formula3Title")}
                   </span>
-                  <span className="text-base font-extrabold text-emerald-800">
-                    {formatPriceDZD(quickViewItem.installmentPriceDZD)}
+                  <span className="ltr-keep text-base font-extrabold text-emerald-800">
+                    {formatLocalizedPriceDA(quickViewItem.installmentPriceDZD, locale)}
                   </span>
                 </div>
               </div>
@@ -560,7 +562,7 @@ export function BrandDetailClient({ config }: { config: BrandDetailConfig }) {
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white hover:bg-emerald-700 cursor-pointer"
               >
                 <ShoppingCart className="h-4 w-4" />
-                <span>Ajouter au panier</span>
+                <span>{tCommon("addToCart")}</span>
               </button>
             </div>
           </div>

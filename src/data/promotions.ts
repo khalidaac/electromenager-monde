@@ -1,5 +1,5 @@
 import type { Product } from "@/types/ecommerce";
-import { getBrandWarrantyMonths } from "./warranty";
+import { buildDefaultWarrantyFields } from "./warranty";
 
 export type PromoCategoryKey = "froid" | "lavage" | "cuisson" | "climatisation" | "tv";
 
@@ -39,7 +39,7 @@ export const PROMO_ITEMS: PromoItem[] = [
     categoryKey: "froid",
     categoryName: "Réfrigérateurs",
     stockLabel: "En stock",
-    image: "/images/cat-fridge.png",
+    image: "https://ik.imagekit.io/vcnui50e1l/images/cat-fridge.png",
     highlights: ["634 Litres", "SpaceMax™ No Frost", "Compresseur Digital Inverter"],
   },
   {
@@ -53,7 +53,7 @@ export const PROMO_ITEMS: PromoItem[] = [
     categoryKey: "lavage",
     categoryName: "Machines à laver",
     stockLabel: "En stock",
-    image: "/images/cat-washer.png",
+    image: "https://ik.imagekit.io/vcnui50e1l/images/cat-washer.png",
     highlights: ["9 kg • 1400 tr/min", "Moteur AI Direct Drive", "Steam™ Anti-Allergies"],
   },
   {
@@ -67,7 +67,7 @@ export const PROMO_ITEMS: PromoItem[] = [
     categoryKey: "climatisation",
     categoryName: "Climatiseurs",
     stockLabel: "En stock",
-    image: "/images/cat-ac.png",
+    image: "https://ik.imagekit.io/vcnui50e1l/images/cat-ac.png",
     highlights: ["12 000 BTU", "Compresseur Tropicalisé T3", "Mode Éco Silencieux"],
   },
   {
@@ -81,7 +81,7 @@ export const PROMO_ITEMS: PromoItem[] = [
     categoryKey: "tv",
     categoryName: "Téléviseurs",
     stockLabel: "En stock",
-    image: "/images/cat-tv.png",
+    image: "https://ik.imagekit.io/vcnui50e1l/images/cat-tv.png",
     highlights: ["55 Pouces QLED 4K", "Quantum Processor Lite", "Tizen Smart TV"],
   },
   {
@@ -95,7 +95,7 @@ export const PROMO_ITEMS: PromoItem[] = [
     categoryKey: "cuisson",
     categoryName: "Cuisinières",
     stockLabel: "En stock",
-    image: "/images/cat-cooker.png",
+    image: "https://ik.imagekit.io/vcnui50e1l/images/cat-cooker.png",
     highlights: ["90 cm • 5 Feux Gaz", "Grilles Fonte Lourdes", "Four Chaleur Tournante"],
   },
   {
@@ -109,7 +109,7 @@ export const PROMO_ITEMS: PromoItem[] = [
     categoryKey: "lavage",
     categoryName: "Lave-vaisselle",
     stockLabel: "En stock",
-    image: "/images/cat-dishwasher.png",
+    image: "https://ik.imagekit.io/vcnui50e1l/images/cat-dishwasher.png",
     highlights: ["13 Couverts", "Moteur EcoSilence Drive", "Programme Rapide 65°C"],
   },
   {
@@ -123,7 +123,7 @@ export const PROMO_ITEMS: PromoItem[] = [
     categoryKey: "cuisson",
     categoryName: "Micro-ondes",
     stockLabel: "En stock",
-    image: "/images/cat-microwave.png",
+    image: "https://ik.imagekit.io/vcnui50e1l/images/cat-microwave.png",
     highlights: ["25 Litres", "Smart Inverter 1000W", "Revêtement EasyClean"],
   },
   {
@@ -137,7 +137,7 @@ export const PROMO_ITEMS: PromoItem[] = [
     categoryKey: "froid",
     categoryName: "Congélateurs",
     stockLabel: "En stock",
-    image: "/images/cat-freezer.png",
+    image: "https://ik.imagekit.io/vcnui50e1l/images/cat-freezer.png",
     highlights: ["300 Litres", "Congélation Rapide", "Faible Consommation A+"],
   },
   // 4 promotions additionnelles affichées via "Voir plus de promotions"
@@ -152,7 +152,7 @@ export const PROMO_ITEMS: PromoItem[] = [
     categoryKey: "cuisson",
     categoryName: "Air Fryer",
     stockLabel: "En stock",
-    image: "/images/cat-airfryer.png",
+    image: "https://ik.imagekit.io/vcnui50e1l/images/cat-airfryer.png",
     highlights: ["7.2 Litres XXL", "Technologie RapidAir", "16 Programmes"],
     extra: true,
   },
@@ -167,7 +167,7 @@ export const PROMO_ITEMS: PromoItem[] = [
     categoryKey: "tv",
     categoryName: "Téléviseurs",
     stockLabel: "En stock",
-    image: "/images/cat-tv.png",
+    image: "https://ik.imagekit.io/vcnui50e1l/images/cat-tv.png",
     highlights: ["65 Pouces OLED", "Processeur α9 AI", "Dolby Vision"],
     extra: true,
   },
@@ -182,7 +182,7 @@ export const PROMO_ITEMS: PromoItem[] = [
     categoryKey: "climatisation",
     categoryName: "Climatiseurs",
     stockLabel: "En stock",
-    image: "/images/cat-ac.png",
+    image: "https://ik.imagekit.io/vcnui50e1l/images/cat-ac.png",
     highlights: ["18 000 BTU", "Inverter Tropicalisé", "22 dB Silencieux"],
     extra: true,
   },
@@ -197,7 +197,7 @@ export const PROMO_ITEMS: PromoItem[] = [
     categoryKey: "lavage",
     categoryName: "Machines à laver",
     stockLabel: "En stock",
-    image: "/images/cat-washer.png",
+    image: "https://ik.imagekit.io/vcnui50e1l/images/cat-washer.png",
     highlights: ["9 kg", "EcoSilence Drive", "VarioDrum"],
     extra: true,
   },
@@ -222,7 +222,7 @@ export function promoToStoreProduct(item: PromoItem): Product {
     reviewCount: 82,
     image: item.image,
     inStock: true,
-    warrantyMonths: getBrandWarrantyMonths(item.brand),
+    ...buildDefaultWarrantyFields(item.brand),
     isPromo: true,
     highlights: item.highlights,
   };

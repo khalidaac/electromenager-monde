@@ -1,8 +1,7 @@
 "use client";
 
 import React, { useMemo, useRef, useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
 import {
   ArrowLeft,
   ArrowRight,
@@ -25,8 +24,16 @@ import {
   User,
   X,
 } from "lucide-react";
+import { Link, useRouter } from "@/i18n/navigation";
+import type { AppLocale } from "@/i18n/routing";
 import { useStore } from "@/context/StoreContext";
-import { formatPriceDA } from "@/data/catalog";
+import {
+  formatLocalizedEUR,
+  formatLocalizedPriceDA,
+  getLocalizedPaymentMethodLabel,
+  localizeProduct,
+  localizeWilaya,
+} from "@/lib/i18n/localize";
 import {
   BARIDIMOB_OFFICIAL_ACCOUNT,
   DEFAULT_WILAYA,
@@ -40,8 +47,11 @@ import {
   type VisaPayerInfo,
 } from "@/data/orderConfirmation";
 import {
+  CheckoutAccountBanner,
+  useCheckoutAccountPrefill,
+} from "./CheckoutAccountSection";
+import {
   convertDAToEUR,
-  formatPriceEURFromDA,
   isEuroPaymentMethod,
   validatePhoneOrInternational,
 } from "@/data/currency";
@@ -78,6 +88,10 @@ interface SubmittedCashOrder {
 
 export function CashCheckoutClient() {
   const router = useRouter();
+  const locale = useLocale() as AppLocale;
+  const t = useTranslations("Checkout");
+  const tConf = useTranslations("Confirmation");
+  const tCart = useTranslations("Cart");
   const { cart, clearFormula } = useStore();
 
   const cashItems = useMemo(() => cart.filter((item) => item.formula === 1), [cart]);
@@ -96,6 +110,27 @@ export function CashCheckoutClient() {
   const [commune, setCommune] = useState("");
   const [address, setAddress] = useState("");
   const [instructions, setInstructions] = useState("");
+  const {
+    user,
+    selectedAddressId,
+    handleSelectAddress,
+    saveToAccount,
+    setSaveToAccount,
+    persistExtraAddressAfterOrder,
+  } = useCheckoutAccountPrefill({
+    fullName,
+    phone,
+    wilaya,
+    commune,
+    address,
+    instructions,
+    setFullName,
+    setPhone,
+    setWilaya,
+    setCommune,
+    setAddress,
+    setInstructions,
+  });
   const [paymentMethod, setPaymentMethod] = useState<CashPaymentMethod>("cod");
   const [lastOnlineMethod, setLastOnlineMethod] = useState<
     Exclude<CashPaymentMethod, "cod">
@@ -130,12 +165,18 @@ export function CashCheckoutClient() {
   const [submittedOrder] = useState<SubmittedCashOrder | null>(null);
 
   const isEuroMode = isEuroPaymentMethod(paymentMethod);
+  const displayDA = (amountDA: number) => formatLocalizedPriceDA(amountDA, locale);
+  const displayEUR = (amountDA: number) =>
+    formatLocalizedEUR(convertDAToEUR(amountDA), locale);
   const displayPrice = (amountDA: number) =>
-    isEuroMode ? formatPriceEURFromDA(amountDA) : formatPriceDA(amountDA);
+    isEuroMode ? displayEUR(amountDA) : displayDA(amountDA);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const wilayaShort = useMemo(() => formatWilayaShort(wilaya), [wilaya]);
+  const wilayaShort = useMemo(
+    () => formatWilayaShort(localizeWilaya(wilaya, locale)),
+    [wilaya, locale]
+  );
 
   const handleCopyRip = async () => {
     try {
@@ -167,39 +208,37 @@ export function CashCheckoutClient() {
     setFormError(null);
 
     if (cashItems.length === 0) {
-      setFormError("Votre panier Cash est vide.");
+      setFormError(t("emptyCartError"));
       return;
     }
 
     if (!validatePhoneOrInternational(phone, isEuroMode)) {
       setFormError(
-        isEuroMode
-          ? "Veuillez saisir un numéro de téléphone valide (algérien ou international, ex : +33 6 12 34 56 78 ou 0550 12 34 56)."
-          : "Veuillez saisir un numéro de téléphone algérien valide (ex : 0550 12 34 56)."
+        isEuroMode ? t("invalidIntlPhoneError") : t("invalidPhoneError")
       );
       return;
     }
 
     if (paymentMethod === "baridimob") {
-      const baridiErr = validateBaridiMobPayerInfo(baridimobPayer);
+      const baridiErr = validateBaridiMobPayerInfo(baridimobPayer, locale);
       if (baridiErr) {
         setFormError(baridiErr);
         return;
       }
     } else if (paymentMethod === "edahabia") {
-      const edhErr = validateEdahabiaPayerInfo(edahabiaPayer);
+      const edhErr = validateEdahabiaPayerInfo(edahabiaPayer, locale);
       if (edhErr) {
         setFormError(edhErr);
         return;
       }
     } else if (paymentMethod === "visa") {
-      const visaErr = validateVisaPayerInfo(visaPayer);
+      const visaErr = validateVisaPayerInfo(visaPayer, locale);
       if (visaErr) {
         setFormError(visaErr);
         return;
       }
     } else if (paymentMethod === "paypal") {
-      const ppErr = validatePaypalPayerInfo(paypalPayer);
+      const ppErr = validatePaypalPayerInfo(paypalPayer, locale);
       if (ppErr) {
         setFormError(ppErr);
         return;
@@ -215,6 +254,8 @@ export function CashCheckoutClient() {
       createdAtISO: new Date().toISOString(),
       fullName: fullName.trim(),
       phone: phone.trim(),
+      email: user?.email ?? undefined,
+      saveToAccount,
       wilaya,
       commune: commune.trim(),
       address: address.trim(),
@@ -261,6 +302,7 @@ export function CashCheckoutClient() {
       totalDA: cashTotalDA,
     });
 
+    void persistExtraAddressAfterOrder();
     clearFormula(1);
     router.push("/commande/confirmation");
   };
@@ -278,10 +320,10 @@ export function CashCheckoutClient() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3">
               <h1 className="text-2xl font-black tracking-tight text-[#0B1528] sm:text-3xl">
-                Finaliser ma commande Cash (Comptant)
+                {t("cashTitle")}
               </h1>
               <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
-                Formule 1 : Sans majoration (0 DA)
+                {t("cashBadge")}
               </span>
             </div>
           </div>
@@ -291,116 +333,50 @@ export function CashCheckoutClient() {
       {/* Contenu principal */}
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         {submittedOrder ? (
-          /* État de confirmation de commande Cash */
           <div className="mx-auto max-w-3xl rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8 space-y-6">
             <div className="flex flex-col items-center text-center space-y-3 border-b border-slate-100 pb-6">
               <div className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
                 <CheckCircle2 className="h-9 w-9" />
               </div>
-              <span className="rounded-full bg-[#0B1528] px-3 py-1 text-[11px] font-extrabold tracking-wider text-white">
-                COMMANDE N° {submittedOrder.reference}
+              <span className="rounded-full bg-[#0B1528] px-3 py-1 text-[11px] font-extrabold tracking-wider text-white" dir="ltr">
+                {tConf("orderNumberChip")} {submittedOrder.reference}
               </span>
               <h2 className="text-2xl font-black text-[#0B1528]">
-                Commande Cash enregistrée avec succès !
+                {tConf("title")}
               </h2>
               <p className="max-w-xl text-sm text-slate-600">
-                Merci <strong>{submittedOrder.fullName}</strong>. Un conseiller Électroménager
-                Monde vous appellera au <strong>{submittedOrder.phone}</strong> sous 15 minutes
-                pour valider l&apos;adresse et programmer le créneau de livraison.
+                {tConf("subtitle")}
               </p>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-4 space-y-1.5 text-xs">
                 <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  LIVRAISON À DOMICILE
+                  {t("customerInfoTitle")}
                 </span>
                 <p className="font-bold text-[#0B1528]">{submittedOrder.fullName}</p>
-                <p className="text-slate-600">{submittedOrder.phone}</p>
+                <p className="text-slate-600" dir="ltr">{submittedOrder.phone}</p>
                 <p className="text-slate-700">
                   {submittedOrder.address}, {submittedOrder.commune}
                 </p>
-                <p className="font-semibold text-emerald-700">{submittedOrder.wilaya}</p>
-                {submittedOrder.instructions && (
-                  <p className="pt-1 text-[11px] italic text-slate-500">
-                    Note : {submittedOrder.instructions}
-                  </p>
-                )}
+                <p className="font-semibold text-emerald-700">
+                  {localizeWilaya(submittedOrder.wilaya, locale)}
+                </p>
               </div>
 
               <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-4 space-y-2 text-xs">
                 <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  MODE DE RÈGLEMENT CHOISI
+                  {t("paymentMethodTitle")}
                 </span>
-                {submittedOrder.paymentMethod === "baridimob" ? (
-                  <>
-                    <p className="font-bold text-[#0B1528]">
-                      Paiement par BaridiMob (Avant expédition)
-                    </p>
-                    <p className="inline-flex items-center gap-1.5 rounded-md bg-amber-50 border border-amber-200 px-2.5 py-1 text-[11px] font-semibold text-amber-800">
-                      <Info className="h-3.5 w-3.5 shrink-0" />
-                      Statut : En attente de validation par le service comptabilité
-                    </p>
-                    {submittedOrder.receiptFileName ? (
-                      <p className="text-[11px] font-medium text-emerald-700">
-                        Reçu joint : {submittedOrder.receiptFileName}
-                      </p>
-                    ) : (
-                      <p className="text-[11px] text-slate-500">
-                        Pensez à envoyer votre reçu sur WhatsApp au{" "}
-                        <strong>{BARIDIMOB_OFFICIAL_ACCOUNT.whatsappDisplay}</strong> avec la
-                        référence <strong>{submittedOrder.reference}</strong>.
-                      </p>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <p className="font-bold text-emerald-700">
-                      Paiement en espèces à la livraison (À la réception)
-                    </p>
-                    <p className="text-slate-600">
-                      Aucun acompte payé en ligne. Règlement direct après déballage et
-                      vérification physique devant le transporteur.
-                    </p>
-                  </>
+                <p className="font-bold text-[#0B1528]">
+                  {getLocalizedPaymentMethodLabel(submittedOrder.paymentMethod, locale)}
+                </p>
+                {submittedOrder.receiptFileName && (
+                  <p className="text-[11px] font-medium text-emerald-700">
+                    {tConf("receiptAttached", { file: submittedOrder.receiptFileName })}
+                  </p>
                 )}
               </div>
-            </div>
-
-            <div className="rounded-xl border border-slate-200 p-4 space-y-3">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-[#0B1528]">
-                  Articles commandés ({submittedOrder.items.reduce((s, i) => s + i.quantity, 0)})
-                </span>
-                <span className="text-lg font-black text-emerald-700">
-                  {formatPriceDA(submittedOrder.totalDA)}
-                </span>
-              </div>
-              <ul className="divide-y divide-slate-100">
-                {submittedOrder.items.map((item) => (
-                  <li
-                    key={item.product.id}
-                    className="flex items-center justify-between gap-3 py-2 text-xs"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <img
-                        src={item.product.image}
-                        alt={item.product.name}
-                        className="h-11 w-14 rounded-lg bg-slate-50 object-cover shrink-0"
-                      />
-                      <div className="min-w-0">
-                        <p className="truncate font-bold text-[#0B1528]">{item.product.name}</p>
-                        <p className="text-[11px] text-slate-500">
-                          {item.product.brand} • Qté : {item.quantity}
-                        </p>
-                      </div>
-                    </div>
-                    <span className="font-extrabold text-[#0B1528] shrink-0">
-                      {formatPriceDA(item.product.priceDA * item.quantity)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
@@ -409,25 +385,22 @@ export function CashCheckoutClient() {
                   href="/panier"
                   className="inline-flex items-center gap-2 rounded-xl bg-[#0B1528] px-5 py-3 text-xs font-bold text-white hover:bg-slate-800"
                 >
-                  <span>
-                    Finaliser mes autres formules ({remainingOtherCount} article
-                    {remainingOtherCount > 1 ? "s" : ""})
-                  </span>
-                  <ArrowRight className="h-4 w-4" />
+                  <span>{tConf("finalizeOther", { count: remainingOtherCount })}</span>
+                  <ArrowRight className="h-4 w-4 rtl:rotate-180" />
                 </Link>
               )}
               <Link
                 href="/categories"
                 className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-xs font-bold text-white hover:bg-emerald-700"
               >
-                <span>Continuer mes achats</span>
-                <ArrowRight className="h-4 w-4" />
+                <span>{tConf("continueShopping")}</span>
+                <ArrowRight className="h-4 w-4 rtl:rotate-180" />
               </Link>
               <Link
                 href="/"
                 className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-xs font-bold text-[#0B1528] hover:bg-slate-50"
               >
-                <span>Retour à l&apos;accueil</span>
+                <span>{tConf("backHomeCta")}</span>
               </Link>
             </div>
           </div>
@@ -438,25 +411,24 @@ export function CashCheckoutClient() {
               <ShoppingCart className="h-7 w-7" />
             </div>
             <h2 className="mt-4 text-xl font-extrabold text-[#0B1528]">
-              Aucun article en Formule Cash dans votre panier
+              {t("cashEmptyTitle")}
             </h2>
             <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">
-              Ajoutez un appareil en sélectionnant la <strong>Formule 1 : Achat Cash</strong> ou
-              basculez un article existant depuis votre panier.
+              {t("cashEmptyBody")}
             </p>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <Link
                 href="/panier"
                 className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-emerald-700"
               >
-                <ArrowLeft className="h-4 w-4" />
-                <span>Voir mon panier</span>
+                <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
+                <span>{tConf("viewCart")}</span>
               </Link>
               <Link
                 href="/categories"
                 className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-[#0B1528] hover:bg-slate-50"
               >
-                <span>Explorer le catalogue</span>
+                <span>{t("exploreCatalog")}</span>
               </Link>
             </div>
           </div>
@@ -477,14 +449,23 @@ export function CashCheckoutClient() {
                   <div>
                     <div className="flex items-center gap-2">
                       <h2 className="text-lg font-extrabold text-[#0B1528]">
-                        Informations de livraison à domicile
+                        {t("customerInfoTitle")}
                       </h2>
                       <Truck className="h-4 w-4 text-emerald-600 shrink-0" />
                     </div>
                     <p className="text-xs text-slate-500">
-                      Veuillez indiquer une adresse joignable pour l&apos;équipe logistique
+                      {t("customerInfoSub")}
                     </p>
                   </div>
+                </div>
+
+                <div className="mt-5">
+                  <CheckoutAccountBanner
+                    selectedAddressId={selectedAddressId}
+                    onSelectAddress={handleSelectAddress}
+                    saveToAccount={saveToAccount}
+                    onToggleSaveToAccount={setSaveToAccount}
+                  />
                 </div>
 
                 <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -494,18 +475,18 @@ export function CashCheckoutClient() {
                       htmlFor="cash-fullname"
                       className="mb-1.5 block text-xs font-bold text-[#0B1528]"
                     >
-                      Nom et Prénom <span className="text-rose-500">*</span>
+                      {t("fullName")} <span className="text-rose-500">*</span>
                     </label>
                     <div className="relative">
-                      <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                      <User className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                       <input
                         id="cash-fullname"
                         required
                         type="text"
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
-                        placeholder="Karim Benali"
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-3 pl-10 pr-3.5 text-sm font-medium text-[#0B1528] placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none"
+                        placeholder={t("fullNamePlaceholder")}
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-3 ps-10 pe-3.5 text-sm font-medium text-[#0B1528] placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none"
                       />
                     </div>
                   </div>
@@ -516,28 +497,25 @@ export function CashCheckoutClient() {
                       htmlFor="cash-phone"
                       className="mb-1.5 block text-xs font-bold text-[#0B1528]"
                     >
-                      {isEuroMode
-                        ? "Téléphone (algérien ou international)"
-                        : "Numéro de téléphone algérien"}{" "}
+                      {isEuroMode ? t("algOrIntlPhone") : t("algPhone")}{" "}
                       <span className="text-rose-500">*</span>
                     </label>
                     <div className="relative">
-                      <Phone className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                      <Phone className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                       <input
                         id="cash-phone"
                         required
                         type="tel"
+                        dir="ltr"
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
-                        placeholder={isEuroMode ? "+33 6 12 34 56 78 ou 0550 12 34 56" : "0550 12 34 56"}
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-3 pl-10 pr-3.5 text-sm font-medium text-[#0B1528] placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none"
+                        placeholder={isEuroMode ? "+33 6 12 34 56 78 / 0550 12 34 56" : "0550 12 34 56"}
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-3 ps-10 pe-3.5 text-sm font-medium text-[#0B1528] placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none"
                       />
                     </div>
                     <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-500">
                       <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                      <span>
-                        Notre conseiller vous appellera sur ce numéro pour valider la livraison.
-                      </span>
+                      <span>{t("advisorCallHint")}</span>
                     </p>
                   </div>
 
@@ -547,19 +525,19 @@ export function CashCheckoutClient() {
                       htmlFor="cash-wilaya"
                       className="mb-1.5 block text-xs font-bold text-[#0B1528]"
                     >
-                      Wilaya de destination <span className="text-rose-500">*</span>
+                      {t("wilaya")} <span className="text-rose-500">*</span>
                     </label>
                     <div className="relative">
-                      <MapPin className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                      <MapPin className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                       <select
                         id="cash-wilaya"
                         value={wilaya}
                         onChange={(e) => setWilaya(e.target.value)}
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-3 pl-10 pr-8 text-sm font-medium text-[#0B1528] focus:border-emerald-600 focus:bg-white focus:outline-none"
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-3 ps-10 pe-8 text-sm font-medium text-[#0B1528] focus:border-emerald-600 focus:bg-white focus:outline-none"
                       >
                         {WILAYAS_ALGERIE.map((w) => (
                           <option key={w} value={w}>
-                            {w}
+                            {localizeWilaya(w, locale)}
                           </option>
                         ))}
                       </select>
@@ -572,18 +550,18 @@ export function CashCheckoutClient() {
                       htmlFor="cash-commune"
                       className="mb-1.5 block text-xs font-bold text-[#0B1528]"
                     >
-                      Commune / Ville <span className="text-rose-500">*</span>
+                      {t("commune")} <span className="text-rose-500">*</span>
                     </label>
                     <div className="relative">
-                      <Building2 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                      <Building2 className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                       <input
                         id="cash-commune"
                         required
                         type="text"
                         value={commune}
                         onChange={(e) => setCommune(e.target.value)}
-                        placeholder="Bab Ezzouar"
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-3 pl-10 pr-3.5 text-sm font-medium text-[#0B1528] placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none"
+                        placeholder={t("communePlaceholder")}
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-3 ps-10 pe-3.5 text-sm font-medium text-[#0B1528] placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none"
                       />
                     </div>
                   </div>
@@ -594,18 +572,18 @@ export function CashCheckoutClient() {
                       htmlFor="cash-address"
                       className="mb-1.5 block text-xs font-bold text-[#0B1528]"
                     >
-                      Adresse complète de livraison <span className="text-rose-500">*</span>
+                      {t("address")} <span className="text-rose-500">*</span>
                     </label>
                     <div className="relative">
-                      <MapPin className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                      <MapPin className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                       <input
                         id="cash-address"
                         required
                         type="text"
                         value={address}
                         onChange={(e) => setAddress(e.target.value)}
-                        placeholder="Cité 8 Mai 1945, Bâtiment C3, Apt 14 (Près du Centre Commercial)"
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-3 pl-10 pr-3.5 text-sm font-medium text-[#0B1528] placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none"
+                        placeholder={t("addressPlaceholder")}
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-3 ps-10 pe-3.5 text-sm font-medium text-[#0B1528] placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none"
                       />
                     </div>
                   </div>
@@ -616,15 +594,15 @@ export function CashCheckoutClient() {
                       htmlFor="cash-instructions"
                       className="mb-1.5 block text-xs font-bold text-[#0B1528]"
                     >
-                      Instructions complémentaires de livraison{" "}
-                      <span className="font-medium text-slate-400">(Facultatif)</span>
+                      {t("instructions")}{" "}
+                      <span className="font-medium text-slate-400">{t("optionalTag")}</span>
                     </label>
                     <textarea
                       id="cash-instructions"
                       rows={3}
                       value={instructions}
                       onChange={(e) => setInstructions(e.target.value)}
-                      placeholder="ex: Interphone en panne, me joindre par téléphone à l'arrivée. Présence après 16h30 souhaitée"
+                      placeholder={t("instructionsPlaceholder")}
                       className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-3 text-sm font-medium text-[#0B1528] placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none"
                     />
                   </div>
@@ -635,10 +613,9 @@ export function CashCheckoutClient() {
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                   <p>
                     <strong className="text-emerald-800">
-                      Engagement Qualité 58 Wilayas :
+                      {t("engagementTitle")}
                     </strong>{" "}
-                    Livraison sécurisée avec déballage obligatoire et vérification de conformité
-                    de l&apos;appareil avant remise du paiement au transporteur certifié.
+                    {t("engagementBody")}
                   </p>
                 </div>
               </section>
@@ -651,10 +628,10 @@ export function CashCheckoutClient() {
                   </span>
                   <div>
                     <h2 className="text-lg font-extrabold text-[#0B1528]">
-                      Mode de règlement au comptant
+                      {t("cashPayStepTitle")}
                     </h2>
                     <p className="text-xs text-slate-500">
-                      Sélectionnez votre modalité préférée sans intérêt ni surcoût caché
+                      {t("cashPayStepSub")}
                     </p>
                   </div>
                 </div>
@@ -665,7 +642,7 @@ export function CashCheckoutClient() {
                     <button
                       type="button"
                       onClick={() => setPaymentMethod("cod")}
-                      className={`flex items-start gap-3 rounded-2xl p-4 text-left transition-all cursor-pointer ${
+                      className={`flex items-start gap-3 rounded-2xl p-4 text-start transition-all cursor-pointer ${
                         paymentMethod === "cod"
                           ? "border-2 border-emerald-600 bg-emerald-50/35 shadow-xs"
                           : "border border-slate-200 bg-white hover:border-slate-300"
@@ -684,11 +661,10 @@ export function CashCheckoutClient() {
                       </span>
                       <div className="min-w-0 flex-1">
                         <span className="block text-sm font-extrabold text-[#0B1528]">
-                          Payer à la livraison
+                          {t("cashPayDeliveryTitle")}
                         </span>
                         <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
-                          Réglez en espèces à la réception après vérification physique de
-                          l&apos;appareil.
+                          {t("cashPayDeliveryDesc")}
                         </p>
                       </div>
                     </button>
@@ -696,7 +672,7 @@ export function CashCheckoutClient() {
                     <button
                       type="button"
                       onClick={() => setPaymentMethod(lastOnlineMethod)}
-                      className={`flex items-start gap-3 rounded-2xl p-4 text-left transition-all cursor-pointer ${
+                      className={`flex items-start gap-3 rounded-2xl p-4 text-start transition-all cursor-pointer ${
                         paymentMethod !== "cod"
                           ? "border-2 border-emerald-600 bg-emerald-50/35 shadow-xs"
                           : "border border-slate-200 bg-white hover:border-slate-300"
@@ -716,12 +692,12 @@ export function CashCheckoutClient() {
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-sm font-extrabold text-[#0B1528]">
-                            Payer maintenant
+                            {t("cashPayNowTitle")}
                           </span>
                           <CreditCard className="h-4 w-4 shrink-0 text-emerald-600" />
                         </div>
                         <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
-                          BaridiMob, Edahabia (DA) ou depuis l&apos;étranger par Visa / PayPal (€).
+                          {t("cashPayNowDesc")}
                         </p>
                       </div>
                     </button>
@@ -731,25 +707,20 @@ export function CashCheckoutClient() {
                   {paymentMethod === "cod" ? (
                     <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/35 p-4 space-y-2.5">
                       <p className="text-xs font-extrabold text-[#0B1528]">
-                        Paiement en espèces à la livraison sélectionné
+                        {t("cashCodSelectedTitle")}
                       </p>
                       <p className="text-xs leading-relaxed text-slate-600">
-                        <strong className="text-[#0B1528]">Aucun acompte demandé en ligne.</strong>{" "}
-                        Vous réglez{" "}
-                        <strong className="text-[#0B1528]">{formatPriceDA(cashTotalDA)}</strong>{" "}
-                        directement au transporteur après déballage complet et contrôle de la
-                        garantie (jusqu&apos;à 24 mois selon la marque en Algérie).
+                        {t("cashCodSelectedBody", { amount: displayDA(cashTotalDA) })}
                       </p>
                     </div>
                   ) : (
                     <div className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50/60 p-4 sm:p-5">
                       <div>
                         <p className="text-xs font-extrabold uppercase tracking-wider text-[#0B1528]">
-                          Choisissez votre moyen de paiement immédiat
+                          {t("cashImmediateChooseTitle")}
                         </p>
                         <p className="mt-0.5 text-[11px] text-slate-500">
-                          Sélectionnez un moyen local (en DA) ou international depuis l&apos;étranger
-                          (prix affiché en €)
+                          {t("cashImmediateChooseSub")}
                         </p>
                       </div>
 
@@ -761,23 +732,23 @@ export function CashCheckoutClient() {
                             setLastOnlineMethod("baridimob");
                             setPaymentMethod("baridimob");
                           }}
-                          className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-all cursor-pointer ${
+                          className={`flex items-center gap-3 rounded-xl border p-3 text-start transition-all cursor-pointer ${
                             paymentMethod === "baridimob"
                               ? "border-2 border-emerald-600 bg-white shadow-2xs"
                               : "border-slate-200 bg-white/80 hover:border-slate-300"
                           }`}
                         >
                           <img
-                            src="/images/baridimob.jpg"
+                            src="https://ik.imagekit.io/vcnui50e1l/images/baridimob.jpg"
                             alt="BaridiMob / CCP"
                             className="h-9 w-9 shrink-0 rounded-lg border border-slate-200 bg-white object-contain p-0.5"
                           />
                           <div className="min-w-0">
                             <p className="text-xs font-extrabold text-[#0B1528]">
-                              BaridiMob / CCP
+                              {t("cashBaridiMob")}
                             </p>
                             <p className="text-[11px] text-slate-500">
-                              Algérie • {formatPriceDA(cashTotalDA)}
+                              {t("cashAlgeriaLabel", { amount: displayDA(cashTotalDA) })}
                             </p>
                           </div>
                         </button>
@@ -788,23 +759,23 @@ export function CashCheckoutClient() {
                             setLastOnlineMethod("edahabia");
                             setPaymentMethod("edahabia");
                           }}
-                          className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-all cursor-pointer ${
+                          className={`flex items-center gap-3 rounded-xl border p-3 text-start transition-all cursor-pointer ${
                             paymentMethod === "edahabia"
                               ? "border-2 border-amber-500 bg-white shadow-2xs"
                               : "border-slate-200 bg-white/80 hover:border-slate-300"
                           }`}
                         >
                           <img
-                            src="/images/cib-edahabia.png"
-                            alt="Carte Edahabia"
+                            src="https://ik.imagekit.io/vcnui50e1l/images/cib-edahabia.png"
+                            alt="Edahabia"
                             className="h-9 w-9 shrink-0 rounded-lg border border-slate-200 bg-white object-contain p-0.5"
                           />
                           <div className="min-w-0">
                             <p className="text-xs font-extrabold text-[#0B1528]">
-                              Carte Edahabia
+                              {t("cashEdahabia")}
                             </p>
                             <p className="text-[11px] text-slate-500">
-                              Algérie Poste • {formatPriceDA(cashTotalDA)}
+                              {t("cashAlgeriaPosteLabel", { amount: displayDA(cashTotalDA) })}
                             </p>
                           </div>
                         </button>
@@ -815,23 +786,23 @@ export function CashCheckoutClient() {
                             setLastOnlineMethod("visa");
                             setPaymentMethod("visa");
                           }}
-                          className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-all cursor-pointer ${
+                          className={`flex items-center gap-3 rounded-xl border p-3 text-start transition-all cursor-pointer ${
                             paymentMethod === "visa"
                               ? "border-2 border-sky-600 bg-white shadow-2xs"
                               : "border-slate-200 bg-white/80 hover:border-slate-300"
                           }`}
                         >
                           <img
-                            src="/images/visa.png"
-                            alt="Carte Visa"
+                            src="https://ik.imagekit.io/vcnui50e1l/images/visa.png"
+                            alt="Visa"
                             className="h-9 w-9 shrink-0 rounded-lg border border-slate-200 bg-white object-contain p-0.5"
                           />
                           <div className="min-w-0">
                             <p className="text-xs font-extrabold text-[#0B1528]">
-                              Carte Visa (Étranger)
+                              {t("cashVisaForeign")}
                             </p>
                             <p className="text-[11px] font-bold text-sky-700">
-                              En Euros • {formatPriceEURFromDA(cashTotalDA)}
+                              {t("cashInEurLabel", { amount: displayEUR(cashTotalDA) })}
                             </p>
                           </div>
                         </button>
@@ -842,23 +813,23 @@ export function CashCheckoutClient() {
                             setLastOnlineMethod("paypal");
                             setPaymentMethod("paypal");
                           }}
-                          className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-all cursor-pointer ${
+                          className={`flex items-center gap-3 rounded-xl border p-3 text-start transition-all cursor-pointer ${
                             paymentMethod === "paypal"
                               ? "border-2 border-indigo-600 bg-white shadow-2xs"
                               : "border-slate-200 bg-white/80 hover:border-slate-300"
                           }`}
                         >
                           <img
-                            src="/images/paypal.png"
+                            src="https://ik.imagekit.io/vcnui50e1l/images/paypal.png"
                             alt="PayPal"
                             className="h-9 w-9 shrink-0 rounded-lg border border-slate-200 bg-white object-contain p-1"
                           />
                           <div className="min-w-0">
                             <p className="text-xs font-extrabold text-[#0B1528]">
-                              PayPal (Étranger)
+                              {t("cashPaypalForeign")}
                             </p>
                             <p className="text-[11px] font-bold text-indigo-700">
-                              En Euros • {formatPriceEURFromDA(cashTotalDA)}
+                              {t("cashInEurLabel", { amount: displayEUR(cashTotalDA) })}
                             </p>
                           </div>
                         </button>
@@ -870,10 +841,10 @@ export function CashCheckoutClient() {
                           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div className="rounded-xl border border-slate-200/80 bg-white p-3.5">
                               <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                                RIP / CCP OFFICIEL
+                                {t("officialRipTitle")}
                               </span>
                               <div className="mt-1 flex items-center justify-between gap-2">
-                                <span className="font-mono text-xs font-extrabold text-[#0B1528] sm:text-sm">
+                                <span className="font-mono text-xs font-extrabold text-[#0B1528] sm:text-sm" dir="ltr">
                                   {BARIDIMOB_OFFICIAL_ACCOUNT.rip}
                                 </span>
                                 <button
@@ -884,24 +855,24 @@ export function CashCheckoutClient() {
                                   {ripCopied ? (
                                     <>
                                       <Check className="h-3 w-3" />
-                                      <span>Copié</span>
+                                      <span>{t("copied")}</span>
                                     </>
                                   ) : (
                                     <>
                                       <Copy className="h-3 w-3" />
-                                      <span>Copier</span>
+                                      <span>{t("copy")}</span>
                                     </>
                                   )}
                                 </button>
                               </div>
                               <span className="mt-1 block text-[11px] font-semibold text-slate-600">
-                                Clé BaridiMob : {BARIDIMOB_OFFICIAL_ACCOUNT.cle}
+                                {t("baridiKey", { cle: BARIDIMOB_OFFICIAL_ACCOUNT.cle })}
                               </span>
                             </div>
 
                             <div className="rounded-xl border border-slate-200/80 bg-white p-3.5">
                               <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                                TITULAIRE OFFICIEL
+                                {t("officialHolderTitle")}
                               </span>
                               <p className="mt-1 text-xs font-extrabold text-[#0B1528] sm:text-sm">
                                 {BARIDIMOB_OFFICIAL_ACCOUNT.holder}
@@ -924,15 +895,12 @@ export function CashCheckoutClient() {
                           <div className="rounded-xl border border-slate-200/80 bg-white p-4 space-y-2.5">
                             <div>
                               <p className="text-xs font-extrabold text-[#0B1528]">
-                                Transmettre votre reçu ou capture d&apos;écran BaridiMob
+                                {t("uploadReceiptTitle")}
                               </p>
                               <p className="mt-0.5 text-[11px] text-slate-500">
-                                Facultatif à cette étape : vous pouvez aussi l&apos;envoyer sur
-                                WhatsApp officiel au{" "}
-                                <strong className="text-[#0B1528]">
-                                  {BARIDIMOB_OFFICIAL_ACCOUNT.whatsappDisplay}
-                                </strong>{" "}
-                                avec votre nom.
+                                {t("uploadReceiptSub", {
+                                  phone: BARIDIMOB_OFFICIAL_ACCOUNT.whatsappDisplay,
+                                })}
                               </p>
                             </div>
 
@@ -950,7 +918,7 @@ export function CashCheckoutClient() {
                                 className="inline-flex items-center gap-2 rounded-xl bg-[#0B1528] px-4 py-2.5 text-xs font-bold text-white hover:bg-slate-800 cursor-pointer"
                               >
                                 <Upload className="h-3.5 w-3.5" />
-                                <span>Téléverser le reçu (PNG, JPG, PDF)</span>
+                                <span>{t("uploadReceiptBtn")}</span>
                               </button>
 
                               {receiptFileName && (
@@ -959,7 +927,7 @@ export function CashCheckoutClient() {
                                   <button
                                     type="button"
                                     onClick={handleClearReceipt}
-                                    aria-label="Supprimer le fichier"
+                                    aria-label={t("removeFileAria")}
                                     className="rounded p-0.5 text-emerald-700 hover:bg-emerald-100 cursor-pointer"
                                   >
                                     <X className="h-3.5 w-3.5" />
@@ -970,10 +938,7 @@ export function CashCheckoutClient() {
 
                             <p className="flex items-center gap-1.5 text-[11px] text-slate-500">
                               <Info className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                              <span>
-                                Statut initial de la commande : &quot;En attente de validation par
-                                le service comptabilité&quot;
-                              </span>
+                              <span>{t("baridiInitialStatus")}</span>
                             </p>
                           </div>
                         </div>
@@ -1017,7 +982,7 @@ export function CashCheckoutClient() {
               </section>
 
               {/* BLOC 3 : Bouton final de confirmation */}
-              <section className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-2xs space-y-4">
+              <section className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs space-y-4 sm:p-6">
                 {formError && (
                   <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700">
                     {formError}
@@ -1026,20 +991,15 @@ export function CashCheckoutClient() {
 
                 <button
                   type="submit"
-                  className="flex w-full items-center justify-center gap-2.5 rounded-xl bg-[#0B7A4B] px-6 py-4 text-base font-extrabold text-white shadow-sm transition-colors hover:bg-[#09643D] cursor-pointer"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0B7A4B] px-4 py-3.5 text-center text-sm font-extrabold text-white shadow-sm transition-colors hover:bg-[#09643D] cursor-pointer sm:gap-2.5 sm:px-6 sm:py-4 sm:text-base"
                 >
-                  <span>Confirmer ma commande Cash ({displayPrice(cashTotalDA)})</span>
-                  <ArrowRight className="h-5 w-5" />
+                  <span>{t("cashConfirmBtn", { amount: displayPrice(cashTotalDA) })}</span>
+                  <ArrowRight className="h-4 w-4 shrink-0 sm:h-5 sm:w-5 rtl:rotate-180" />
                 </button>
 
                 <p className="flex items-start gap-2 text-[11px] leading-relaxed text-slate-500">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                  <span>
-                    En confirmant votre commande, vous acceptez les Conditions Générales de Vente
-                    d&apos;Électroménager Monde. Un conseiller commercial prendra contact avec vous
-                    dans un délai de 15 minutes pour valider l&apos;adresse exacte et programmer le
-                    créneau de passage du camion.
-                  </span>
+                  <span>{t("cashConfirmTerms")}</span>
                 </p>
               </section>
             </div>
@@ -1052,78 +1012,81 @@ export function CashCheckoutClient() {
                   <div className="flex items-center gap-2.5 min-w-0">
                     <ShoppingCart className="h-4 w-4 shrink-0 text-[#0B1528]" />
                     <h2 className="text-base font-extrabold leading-snug text-[#0B1528]">
-                      Récapitulatif des produits Cash
+                      {t("cashSummaryTitle")}
                     </h2>
                   </div>
                   <span className="rounded-full bg-[#0B1528] px-3 py-1 text-[11px] font-bold text-white shrink-0">
-                    {cashCount} article{cashCount > 1 ? "s" : ""}
+                    {tCart("itemsCount", { count: cashCount })}
                   </span>
                 </div>
 
                 <div className="p-5 space-y-5">
                   {/* Liste des articles */}
                   <div className="divide-y divide-slate-100">
-                    {cashItems.map((item) => (
-                      <div
-                        key={`${item.product.id}-${item.selectedColor ?? ""}`}
-                        className="flex items-start gap-3 py-3 first:pt-0 last:pb-0"
-                      >
-                        <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-slate-100 bg-[#F4F7FA]">
-                          <img
-                            src={item.product.image}
-                            alt={item.product.name}
-                            className="h-full w-full object-cover"
-                          />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                            {item.product.brand} OFFICIEL
-                          </span>
-                          <Link
-                            href={`/produits/${item.product.slug}`}
-                            className="line-clamp-2 text-xs font-extrabold text-[#0B1528] hover:text-emerald-700"
-                          >
-                            {item.product.name}
-                          </Link>
-                          <span className="mt-0.5 block truncate font-mono text-[10px] text-slate-400">
-                            Réf : {item.product.id.toUpperCase()}
-                            {item.selectedColor ? ` • ${item.selectedColor}` : ""}
-                          </span>
-                          <div className="mt-2 flex items-center justify-between gap-2">
-                            <span className="rounded bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
-                              Formule Cash
+                    {cashItems.map((item) => {
+                      const lp = localizeProduct(item.product, locale);
+                      return (
+                        <div
+                          key={`${item.product.id}-${item.selectedColor ?? ""}`}
+                          className="flex items-start gap-3 py-3 first:pt-0 last:pb-0"
+                        >
+                          <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-slate-100 bg-[#F4F7FA]">
+                            <img
+                              src={item.product.image}
+                              alt={lp.name}
+                              className="h-full w-full object-cover"
+                            />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                              {t("officialBrandSuffix", { brand: item.product.brand })}
                             </span>
-                            <div className="text-right">
-                              <span className="block text-[10px] text-slate-400">
-                                Qté : {item.quantity}
+                            <Link
+                              href={`/produits/${item.product.slug}`}
+                              className="line-clamp-2 text-xs font-extrabold text-[#0B1528] hover:text-emerald-700"
+                            >
+                              {lp.name}
+                            </Link>
+                            <span className="mt-0.5 block truncate font-mono text-[10px] text-slate-400" dir="ltr">
+                              {t("refShort", { ref: item.product.id.toUpperCase() })}
+                              {item.selectedColor ? ` • ${item.selectedColor}` : ""}
+                            </span>
+                            <div className="mt-2 flex items-center justify-between gap-2">
+                              <span className="rounded bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                                {t("cashFormulaTag")}
                               </span>
-                              <span className="text-sm font-black text-[#0B1528]">
-                                {displayPrice(item.product.priceDA * item.quantity)}
-                              </span>
+                              <div className="text-end">
+                                <span className="block text-[10px] text-slate-400">
+                                  {t("qtyShort", { qty: item.quantity })}
+                                </span>
+                                <span className="text-sm font-black text-[#0B1528]">
+                                  {displayPrice(item.product.priceDA * item.quantity)}
+                                </span>
+                              </div>
                             </div>
                           </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
 
                   {/* Détail des coûts */}
                   <div className="space-y-2 border-t border-slate-100 pt-4 text-xs">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-slate-500">Sous-total articles cash :</span>
+                      <span className="text-slate-500">{t("cashSubtotalLabel")}</span>
                       <span className="font-bold text-[#0B1528]">
                         {displayPrice(cashTotalDA)}
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-slate-500">
-                        Frais de livraison (Wilaya {wilayaShort}) :
+                        {t("cashDeliveryFeeLabel", { wilaya: wilayaShort })}
                       </span>
-                      <span className="font-bold text-emerald-700">Gratuite (Offerte)</span>
+                      <span className="font-bold text-emerald-700">{t("freeLabel")}</span>
                     </div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-slate-500">Majoration ou intérêts :</span>
-                      <span className="font-bold text-emerald-700">0 DA (Garanti 0%)</span>
+                      <span className="text-slate-500">{t("cashSurchargeLabel")}</span>
+                      <span className="font-bold text-emerald-700">{t("zeroInterestTag")}</span>
                     </div>
                   </div>
 
@@ -1132,25 +1095,22 @@ export function CashCheckoutClient() {
                     <div className="flex items-center justify-between gap-3">
                       <div>
                         <span className="block text-xs font-extrabold uppercase tracking-wider text-[#0B1528]">
-                          TOTAL NET À PAYER
+                          {t("cashNetTitle")}
                         </span>
                         <span className="block text-[11px] text-slate-400">
                           {isEuroMode
-                            ? `Affiché en Euros (€) • ≈ ${formatPriceDA(cashTotalDA)}`
-                            : `TTC • ≈ ${formatPriceEURFromDA(cashTotalDA)}`}
+                            ? t("cashShownInEur", { amount: displayDA(cashTotalDA) })
+                            : t("cashTtcApproxEur", { amount: displayEUR(cashTotalDA) })}
                         </span>
                       </div>
-                      <span className="text-2xl font-black tracking-tight text-emerald-700">
+                      <span className="shrink-0 text-xl font-black tracking-tight text-emerald-700 sm:text-2xl">
                         {displayPrice(cashTotalDA)}
                       </span>
                     </div>
 
                     <p className="flex items-start gap-1.5 border-t border-slate-200/70 pt-2.5 text-[11px] text-slate-500">
                       <FileText className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                      <span>
-                        Facture officielle avec TVA et garantie (jusqu&apos;à 24 mois selon la marque)
-                        fournies à la livraison.
-                      </span>
+                      <span>{t("cashInvoiceNote")}</span>
                     </p>
                   </div>
                 </div>
@@ -1160,30 +1120,29 @@ export function CashCheckoutClient() {
               <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs space-y-3.5">
                 <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#0B1528]">
                   <ShieldCheck className="h-4 w-4 text-slate-500" />
-                  <span>NOS ENGAGEMENTS SÉCURITÉ</span>
+                  <span>{t("securityTitle")}</span>
                 </div>
 
                 <ul className="space-y-3 text-xs leading-relaxed text-slate-600">
                   <li className="flex items-start gap-2.5">
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                     <span>
-                      <strong className="text-[#0B1528]">Garantie jusqu&apos;à 24 mois</strong>{" "}
-                      (pour les marques officielles en Algérie, 12 mois autres marques) avec bon
-                      cacheté.
+                      <strong className="text-[#0B1528]">{t("warrantyTitle")}</strong>{" "}
+                      {t("warrantyBody")}
                     </span>
                   </li>
                   <li className="flex items-start gap-2.5">
                     <PackageCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                     <span>
-                      <strong className="text-[#0B1528]">Contrôle &amp; Déballage physique</strong>{" "}
-                      obligatoire devant le transporteur avant tout règlement.
+                      <strong className="text-[#0B1528]">{t("unpackTitle")}</strong>{" "}
+                      {t("unpackBody")}
                     </span>
                   </li>
                   <li className="flex items-start gap-2.5">
                     <Headphones className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                     <span>
-                      <strong className="text-[#0B1528]">Service client direct :</strong>{" "}
-                      {BARIDIMOB_OFFICIAL_ACCOUNT.whatsappDisplay}.
+                      <strong className="text-[#0B1528]">{t("directSupportTitle")}</strong>{" "}
+                      <span dir="ltr">{BARIDIMOB_OFFICIAL_ACCOUNT.whatsappDisplay}</span>.
                     </span>
                   </li>
                 </ul>
@@ -1192,9 +1151,9 @@ export function CashCheckoutClient() {
               {/* Carte sombre Aide WhatsApp */}
               <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#0B1528] p-4 text-white shadow-xs">
                 <div>
-                  <p className="text-xs font-extrabold">Besoin d&apos;aide immédiate ?</p>
+                  <p className="text-xs font-extrabold">{t("needHelpTitle")}</p>
                   <p className="mt-0.5 text-[11px] text-slate-300">
-                    Notre conseiller commande Cash est en ligne
+                    {t("needHelpCashSub")}
                   </p>
                 </div>
                 <a
@@ -1204,7 +1163,7 @@ export function CashCheckoutClient() {
                   className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-500 transition-colors"
                 >
                   <MessageCircle className="h-4 w-4" />
-                  <span>WhatsApp</span>
+                  <span>{t("whatsappLabel")}</span>
                 </a>
               </div>
             </aside>

@@ -1,7 +1,9 @@
 "use client";
 
 import React from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { CreditCard, Globe2, Hash, Lock, Mail, Phone, User } from "lucide-react";
+import type { AppLocale } from "@/i18n/routing";
 import type {
   EdahabiaPayerInfo,
   PaypalPayerInfo,
@@ -9,51 +11,100 @@ import type {
 } from "@/data/orderConfirmation";
 import {
   DEFAULT_EUR_TO_DA_RATE,
-  formatPriceEURFromDA,
+  convertDAToEUR,
 } from "@/data/currency";
-import { formatPriceDA } from "@/data/catalog";
+import { formatLocalizedEUR, formatLocalizedPriceDA } from "@/lib/i18n/localize";
 
-export function validateEdahabiaPayerInfo(info: EdahabiaPayerInfo): string | null {
+export function validateEdahabiaPayerInfo(
+  info: EdahabiaPayerInfo,
+  locale: AppLocale = "fr"
+): string | null {
   const digits = info.cardNumber.replace(/\s+/g, "");
   if (!/^\d{16}$/.test(digits)) {
-    return "Veuillez saisir un numéro de carte Edahabia valide (16 chiffres).";
+    return locale === "en"
+      ? "Please enter a valid 16-digit Edahabia card number."
+      : locale === "ar"
+        ? "يرجى إدخال رقم بطاقة ذهبية صالح (16 رقماً)."
+        : "Veuillez saisir un numéro de carte Edahabia valide (16 chiffres).";
   }
   if (info.holderName.trim().length < 2) {
-    return "Veuillez saisir le nom du titulaire de la carte Edahabia.";
+    return locale === "en"
+      ? "Please enter the cardholder's name on the Edahabia card."
+      : locale === "ar"
+        ? "يرجى إدخال الاسم المكتوب على البطاقة الذهبية."
+        : "Veuillez saisir le nom du titulaire de la carte Edahabia.";
   }
   const cleanedPhone = info.phone.replace(/[\s.-]/g, "");
   if (!/^(0[567]\d{8}|02\d{7}|\+213[567]\d{8})$/.test(cleanedPhone)) {
-    return "Veuillez saisir le numéro de téléphone algérien associé à la carte Edahabia.";
+    return locale === "en"
+      ? "Please enter the Algerian phone number linked to the Edahabia card."
+      : locale === "ar"
+        ? "يرجى إدخال رقم الهاتف الجزائري المرتبط بالبطاقة الذهبية."
+        : "Veuillez saisir le numéro de téléphone algérien associé à la carte Edahabia.";
   }
   return null;
 }
 
-export function validateVisaPayerInfo(info: VisaPayerInfo): string | null {
+export function validateVisaPayerInfo(
+  info: VisaPayerInfo,
+  locale: AppLocale = "fr"
+): string | null {
   const digits = info.cardNumber.replace(/\s+/g, "");
   if (!/^\d{13,19}$/.test(digits)) {
-    return "Veuillez saisir un numéro de carte Visa / Mastercard valide.";
+    return locale === "en"
+      ? "Please enter a valid Visa / Mastercard number."
+      : locale === "ar"
+        ? "يرجى إدخال رقم بطاقة Visa / Mastercard صالح."
+        : "Veuillez saisir un numéro de carte Visa / Mastercard valide.";
   }
   if (info.holderName.trim().length < 2) {
-    return "Veuillez saisir le nom figurant sur la carte Visa.";
+    return locale === "en"
+      ? "Please enter the cardholder's name."
+      : locale === "ar"
+        ? "يرجى إدخال اسم صاحب بطاقة Visa."
+        : "Veuillez saisir le nom figurant sur la carte Visa.";
   }
   if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(info.expiry.trim())) {
-    return "Veuillez saisir une date d'expiration valide au format MM/AA.";
+    return locale === "en"
+      ? "Please enter a valid expiration date (MM/YY)."
+      : locale === "ar"
+        ? "يرجى إدخال تاريخ انتهاء صالح بصيغة MM/YY."
+        : "Veuillez saisir une date d'expiration valide au format MM/AA.";
   }
   if (!/^\d{3,4}$/.test(info.cvv.trim())) {
-    return "Veuillez saisir un code de sécurité CVV valide (3 ou 4 chiffres).";
+    return locale === "en"
+      ? "Please enter a valid 3- or 4-digit CVV security code."
+      : locale === "ar"
+        ? "يرجى إدخال رمز أمان CVV صالح (3 أو 4 أرقام)."
+        : "Veuillez saisir un code de sécurité CVV valide (3 ou 4 chiffres).";
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(info.email.trim())) {
-    return "Veuillez saisir une adresse email valide pour recevoir votre reçu en Euros.";
+    return locale === "en"
+      ? "Please enter a valid email address for your Euro receipt."
+      : locale === "ar"
+        ? "يرجى إدخال بريد إلكتروني صالح لاستلام وصل الأورو."
+        : "Veuillez saisir une adresse email valide pour recevoir votre reçu en Euros.";
   }
   return null;
 }
 
-export function validatePaypalPayerInfo(info: PaypalPayerInfo): string | null {
+export function validatePaypalPayerInfo(
+  info: PaypalPayerInfo,
+  locale: AppLocale = "fr"
+): string | null {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(info.paypalEmail.trim())) {
-    return "Veuillez saisir l'adresse email de votre compte PayPal.";
+    return locale === "en"
+      ? "Please enter your PayPal account email address."
+      : locale === "ar"
+        ? "يرجى إدخال البريد الإلكتروني لحساب PayPal الخاص بك."
+        : "Veuillez saisir l'adresse email de votre compte PayPal.";
   }
   if (info.holderName.trim().length < 2) {
-    return "Veuillez saisir le nom du titulaire du compte PayPal.";
+    return locale === "en"
+      ? "Please enter the PayPal account holder's name."
+      : locale === "ar"
+        ? "يرجى إدخال اسم صاحب حساب PayPal."
+        : "Veuillez saisir le nom du titulaire du compte PayPal.";
   }
   return null;
 }
@@ -75,6 +126,7 @@ export function EdahabiaFields({
   idPrefix: string;
   onActivate?: () => void;
 }) {
+  const t = useTranslations("Checkout");
   const canFill =
     (fallbackName.trim().length > 0 && !value.holderName.trim()) ||
     (fallbackPhone.trim().length > 0 && !value.phone.trim());
@@ -89,10 +141,10 @@ export function EdahabiaFields({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-xs font-extrabold text-[#0B1528]">
-            Informations carte Edahabia (Algérie Poste)
+            {t("edhBoxTitle")}
           </p>
           <p className="text-[11px] text-slate-500">
-            Paiement sécurisé en Dinars Algériens (DA) avec votre carte Edahabia
+            {t("edhBoxSub")}
           </p>
         </div>
         {canFill && (
@@ -108,7 +160,7 @@ export function EdahabiaFields({
             }}
             className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800 hover:bg-amber-100 cursor-pointer"
           >
-            Reprendre nom &amp; tél
+            {t("reuseNamePhone")}
           </button>
         )}
       </div>
@@ -119,20 +171,21 @@ export function EdahabiaFields({
             htmlFor={`${idPrefix}-card`}
             className="mb-1 block text-[11px] font-bold text-[#0B1528]"
           >
-            N° Carte Edahabia (16 chiffres) <span className="text-rose-500">*</span>
+            {t("edhCardNum")} <span className="text-rose-500">*</span>
           </label>
           <div className="relative">
-            <CreditCard className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <CreditCard className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input
               id={`${idPrefix}-card`}
               type="text"
               inputMode="numeric"
+              dir="ltr"
               required={required}
               value={value.cardNumber}
               onFocus={() => onActivate?.()}
               onChange={(e) => updateField("cardNumber", e.target.value)}
               placeholder="6280 0000 0000 1234"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-3 font-mono text-xs font-semibold text-[#0B1528] focus:border-emerald-600 focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 ps-9 pe-3 font-mono text-xs font-semibold text-[#0B1528] focus:border-emerald-600 focus:bg-white focus:outline-none"
             />
           </div>
         </div>
@@ -142,10 +195,10 @@ export function EdahabiaFields({
             htmlFor={`${idPrefix}-holder`}
             className="mb-1 block text-[11px] font-bold text-[#0B1528]"
           >
-            Nom sur la carte Edahabia <span className="text-rose-500">*</span>
+            {t("edhHolder")} <span className="text-rose-500">*</span>
           </label>
           <div className="relative">
-            <User className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <User className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input
               id={`${idPrefix}-holder`}
               type="text"
@@ -154,7 +207,7 @@ export function EdahabiaFields({
               onFocus={() => onActivate?.()}
               onChange={(e) => updateField("holderName", e.target.value)}
               placeholder="KARIM BENALI"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-3 text-xs font-medium text-[#0B1528] focus:border-emerald-600 focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 ps-9 pe-3 text-xs font-medium text-[#0B1528] focus:border-emerald-600 focus:bg-white focus:outline-none"
             />
           </div>
         </div>
@@ -164,19 +217,20 @@ export function EdahabiaFields({
             htmlFor={`${idPrefix}-phone`}
             className="mb-1 block text-[11px] font-bold text-[#0B1528]"
           >
-            Téléphone associé à Edahabia <span className="text-rose-500">*</span>
+            {t("edhPhone")} <span className="text-rose-500">*</span>
           </label>
           <div className="relative">
-            <Phone className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <Phone className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input
               id={`${idPrefix}-phone`}
               type="tel"
+              dir="ltr"
               required={required}
               value={value.phone}
               onFocus={() => onActivate?.()}
               onChange={(e) => updateField("phone", e.target.value)}
               placeholder="0550 12 34 56"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-3 text-xs font-medium text-[#0B1528] focus:border-emerald-600 focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 ps-9 pe-3 text-xs font-medium text-[#0B1528] focus:border-emerald-600 focus:bg-white focus:outline-none"
             />
           </div>
         </div>
@@ -186,19 +240,20 @@ export function EdahabiaFields({
             htmlFor={`${idPrefix}-ref`}
             className="mb-1 block text-[11px] font-bold text-[#0B1528]"
           >
-            Référence SATIM / e-Paiement{" "}
-            <span className="font-normal text-slate-400">(Facultatif)</span>
+            {t("edhRef")}{" "}
+            <span className="font-normal text-slate-400">{t("optionalTag")}</span>
           </label>
           <div className="relative">
-            <Hash className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <Hash className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input
               id={`${idPrefix}-ref`}
               type="text"
+              dir="ltr"
               value={value.transactionRef}
               onFocus={() => onActivate?.()}
               onChange={(e) => updateField("transactionRef", e.target.value)}
-              placeholder="Ex : EDH-2026-4910"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-3 text-xs font-medium text-[#0B1528] focus:border-emerald-600 focus:bg-white focus:outline-none"
+              placeholder="EDH-2026-4910"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 ps-9 pe-3 text-xs font-medium text-[#0B1528] focus:border-emerald-600 focus:bg-white focus:outline-none"
             />
           </div>
         </div>
@@ -208,21 +263,24 @@ export function EdahabiaFields({
 }
 
 export function EuroConversionBanner({ amountDA }: { amountDA: number }) {
+  const t = useTranslations("Checkout");
+  const locale = useLocale() as AppLocale;
+  const amountEUR = convertDAToEUR(amountDA);
+
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-200 bg-sky-50/80 px-3.5 py-2.5 text-xs">
       <div className="flex items-center gap-2 text-sky-900">
         <Globe2 className="h-4 w-4 shrink-0 text-sky-600" />
         <span>
-          Montant affiché en <strong>Euros (€)</strong> pour paiement depuis l&apos;étranger
-          (1 € = {DEFAULT_EUR_TO_DA_RATE} DA)
+          {t("eurBannerText", { rate: DEFAULT_EUR_TO_DA_RATE })}
         </span>
       </div>
-      <div className="text-right">
+      <div className="text-end" dir="ltr">
         <span className="text-sm font-black text-[#0B1528]">
-          {formatPriceEURFromDA(amountDA)}
+          {formatLocalizedEUR(amountEUR, locale)}
         </span>
-        <span className="ml-1.5 text-[11px] text-slate-500">
-          ({formatPriceDA(amountDA)})
+        <span className="ms-1.5 text-[11px] text-slate-500">
+          ({formatLocalizedPriceDA(amountDA, locale)})
         </span>
       </div>
     </div>
@@ -246,6 +304,7 @@ export function VisaFields({
   idPrefix: string;
   onActivate?: () => void;
 }) {
+  const t = useTranslations("Checkout");
   const updateField = (field: keyof VisaPayerInfo, val: string) => {
     onActivate?.();
     onChange({ ...value, [field]: val });
@@ -257,7 +316,7 @@ export function VisaFields({
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs font-extrabold text-[#0B1528]">
-          Carte bancaire internationale Visa / Mastercard
+          {t("visaBoxTitle")}
         </p>
         {fallbackName.trim() && !value.holderName.trim() && (
           <button
@@ -268,7 +327,7 @@ export function VisaFields({
             }}
             className="rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-bold text-sky-700 hover:bg-sky-100 cursor-pointer"
           >
-            Reprendre le nom
+            {t("reuseName")}
           </button>
         )}
       </div>
@@ -279,20 +338,21 @@ export function VisaFields({
             htmlFor={`${idPrefix}-card`}
             className="mb-1 block text-[11px] font-bold text-[#0B1528]"
           >
-            Numéro de carte Visa / Mastercard <span className="text-rose-500">*</span>
+            {t("visaCardNum")} <span className="text-rose-500">*</span>
           </label>
           <div className="relative">
-            <CreditCard className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <CreditCard className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input
               id={`${idPrefix}-card`}
               type="text"
               inputMode="numeric"
+              dir="ltr"
               required={required}
               value={value.cardNumber}
               onFocus={() => onActivate?.()}
               onChange={(e) => updateField("cardNumber", e.target.value)}
               placeholder="4532 0000 0000 8812"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-3 font-mono text-xs font-semibold text-[#0B1528] focus:border-sky-600 focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 ps-9 pe-3 font-mono text-xs font-semibold text-[#0B1528] focus:border-sky-600 focus:bg-white focus:outline-none"
             />
           </div>
         </div>
@@ -302,10 +362,10 @@ export function VisaFields({
             htmlFor={`${idPrefix}-holder`}
             className="mb-1 block text-[11px] font-bold text-[#0B1528]"
           >
-            Titulaire de la carte <span className="text-rose-500">*</span>
+            {t("visaHolder")} <span className="text-rose-500">*</span>
           </label>
           <div className="relative">
-            <User className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <User className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input
               id={`${idPrefix}-holder`}
               type="text"
@@ -314,7 +374,7 @@ export function VisaFields({
               onFocus={() => onActivate?.()}
               onChange={(e) => updateField("holderName", e.target.value)}
               placeholder="KARIM BENALI"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-3 text-xs font-medium text-[#0B1528] focus:border-sky-600 focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 ps-9 pe-3 text-xs font-medium text-[#0B1528] focus:border-sky-600 focus:bg-white focus:outline-none"
             />
           </div>
         </div>
@@ -324,19 +384,20 @@ export function VisaFields({
             htmlFor={`${idPrefix}-email`}
             className="mb-1 block text-[11px] font-bold text-[#0B1528]"
           >
-            Email de reçu (EUR) <span className="text-rose-500">*</span>
+            {t("visaEmail")} <span className="text-rose-500">*</span>
           </label>
           <div className="relative">
-            <Mail className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <Mail className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input
               id={`${idPrefix}-email`}
               type="email"
+              dir="ltr"
               required={required}
               value={value.email}
               onFocus={() => onActivate?.()}
               onChange={(e) => updateField("email", e.target.value)}
               placeholder="client@exemple.com"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-3 text-xs font-medium text-[#0B1528] focus:border-sky-600 focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 ps-9 pe-3 text-xs font-medium text-[#0B1528] focus:border-sky-600 focus:bg-white focus:outline-none"
             />
           </div>
         </div>
@@ -346,11 +407,12 @@ export function VisaFields({
             htmlFor={`${idPrefix}-exp`}
             className="mb-1 block text-[11px] font-bold text-[#0B1528]"
           >
-            Expiration (MM/AA) <span className="text-rose-500">*</span>
+            {t("visaExpiry")} <span className="text-rose-500">*</span>
           </label>
           <input
             id={`${idPrefix}-exp`}
             type="text"
+            dir="ltr"
             required={required}
             value={value.expiry}
             onFocus={() => onActivate?.()}
@@ -365,21 +427,22 @@ export function VisaFields({
             htmlFor={`${idPrefix}-cvv`}
             className="mb-1 block text-[11px] font-bold text-[#0B1528]"
           >
-            Code sécurité CVV <span className="text-rose-500">*</span>
+            {t("visaCvv")} <span className="text-rose-500">*</span>
           </label>
           <div className="relative">
-            <Lock className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <Lock className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input
               id={`${idPrefix}-cvv`}
               type="password"
               inputMode="numeric"
+              dir="ltr"
               maxLength={4}
               required={required}
               value={value.cvv}
               onFocus={() => onActivate?.()}
               onChange={(e) => updateField("cvv", e.target.value)}
               placeholder="•••"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-3 font-mono text-xs font-semibold text-[#0B1528] focus:border-sky-600 focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 ps-9 pe-3 font-mono text-xs font-semibold text-[#0B1528] focus:border-sky-600 focus:bg-white focus:outline-none"
             />
           </div>
         </div>
@@ -405,6 +468,7 @@ export function PaypalFields({
   idPrefix: string;
   onActivate?: () => void;
 }) {
+  const t = useTranslations("Checkout");
   const updateField = (field: keyof PaypalPayerInfo, val: string) => {
     onActivate?.();
     onChange({ ...value, [field]: val });
@@ -416,7 +480,7 @@ export function PaypalFields({
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs font-extrabold text-[#0B1528]">
-          Compte PayPal International (Facturation en Euros €)
+          {t("ppBoxTitle")}
         </p>
         {fallbackName.trim() && !value.holderName.trim() && (
           <button
@@ -427,7 +491,7 @@ export function PaypalFields({
             }}
             className="rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100 cursor-pointer"
           >
-            Reprendre le nom
+            {t("reuseName")}
           </button>
         )}
       </div>
@@ -438,19 +502,20 @@ export function PaypalFields({
             htmlFor={`${idPrefix}-email`}
             className="mb-1 block text-[11px] font-bold text-[#0B1528]"
           >
-            Email du compte PayPal <span className="text-rose-500">*</span>
+            {t("ppEmail")} <span className="text-rose-500">*</span>
           </label>
           <div className="relative">
-            <Mail className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <Mail className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input
               id={`${idPrefix}-email`}
               type="email"
+              dir="ltr"
               required={required}
               value={value.paypalEmail}
               onFocus={() => onActivate?.()}
               onChange={(e) => updateField("paypalEmail", e.target.value)}
               placeholder="client.paypal@exemple.com"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-3 text-xs font-medium text-[#0B1528] focus:border-indigo-600 focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 ps-9 pe-3 text-xs font-medium text-[#0B1528] focus:border-indigo-600 focus:bg-white focus:outline-none"
             />
           </div>
         </div>
@@ -460,10 +525,10 @@ export function PaypalFields({
             htmlFor={`${idPrefix}-holder`}
             className="mb-1 block text-[11px] font-bold text-[#0B1528]"
           >
-            Nom du titulaire PayPal <span className="text-rose-500">*</span>
+            {t("ppHolder")} <span className="text-rose-500">*</span>
           </label>
           <div className="relative">
-            <User className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <User className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input
               id={`${idPrefix}-holder`}
               type="text"
@@ -472,7 +537,7 @@ export function PaypalFields({
               onFocus={() => onActivate?.()}
               onChange={(e) => updateField("holderName", e.target.value)}
               placeholder="Karim Benali"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-3 text-xs font-medium text-[#0B1528] focus:border-indigo-600 focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 ps-9 pe-3 text-xs font-medium text-[#0B1528] focus:border-indigo-600 focus:bg-white focus:outline-none"
             />
           </div>
         </div>
@@ -482,19 +547,20 @@ export function PaypalFields({
             htmlFor={`${idPrefix}-ref`}
             className="mb-1 block text-[11px] font-bold text-[#0B1528]"
           >
-            ID de transaction PayPal{" "}
-            <span className="font-normal text-slate-400">(Facultatif)</span>
+            {t("ppRef")}{" "}
+            <span className="font-normal text-slate-400">{t("optionalTag")}</span>
           </label>
           <div className="relative">
-            <Hash className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <Hash className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input
               id={`${idPrefix}-ref`}
               type="text"
+              dir="ltr"
               value={value.transactionRef}
               onFocus={() => onActivate?.()}
               onChange={(e) => updateField("transactionRef", e.target.value)}
-              placeholder="Ex : PP-8XK92410DZ"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-3 text-xs font-medium text-[#0B1528] focus:border-indigo-600 focus:bg-white focus:outline-none"
+              placeholder="PP-8XK92410DZ"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 ps-9 pe-3 text-xs font-medium text-[#0B1528] focus:border-indigo-600 focus:bg-white focus:outline-none"
             />
           </div>
         </div>

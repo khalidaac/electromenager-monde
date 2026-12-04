@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import Link from "next/link";
+import { useLocale, useTranslations } from "next-intl";
 import {
   ArrowRight,
   Calendar,
@@ -17,12 +17,19 @@ import {
   Truck,
   X,
 } from "lucide-react";
+import { Link } from "@/i18n/navigation";
+import type { AppLocale } from "@/i18n/routing";
 import { useStore } from "@/context/StoreContext";
-import { formatPriceDA } from "@/data/catalog";
+import { WarrantyBadge } from "@/components/ui/WarrantyBadge";
 import { computeAdvanceDeposit } from "@/data/wilayas";
+import { formatLocalizedPriceDA, localizeProduct } from "@/lib/i18n/localize";
 import type { CartItem, PurchaseFormula } from "@/types/ecommerce";
 
 export function CartPageClient() {
+  const t = useTranslations("Cart");
+  const tCommon = useTranslations("Common");
+  const tPromo = useTranslations("Promotions");
+  const locale = useLocale() as AppLocale;
   const {
     cart,
     cartCount,
@@ -84,7 +91,7 @@ export function CartPageClient() {
 
   const renderFormulaSelector = (item: CartItem) => (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="text-[11px] font-medium text-slate-500">Formule :</span>
+      <span className="text-[11px] font-medium text-slate-500">{t("changeFormula")} :</span>
       <select
         value={item.formula}
         onChange={(e) =>
@@ -95,17 +102,15 @@ export function CartPageClient() {
             item.selectedColor ?? ""
           )
         }
-        aria-label={`Choisir la formule pour ${item.product.name}`}
+        aria-label={t("changeFormula")}
         className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#0B1528] focus:border-emerald-500 focus:outline-none"
       >
         <option value={1}>
-          Achat Cash ({formatPriceDA(item.product.priceDA * item.quantity)})
+          {t("formula1Title")} ({formatLocalizedPriceDA(item.product.priceDA * item.quantity, locale)})
         </option>
-        <option value={2}>
-          Achat avec Avance libre (3 mois max)
-        </option>
+        <option value={2}>{t("formula2Title")}</option>
         <option value={3}>
-          Facilité 3 mois (Strict {formatPriceDA(item.product.priceDA * item.quantity)})
+          {t("formula3Title")} ({formatLocalizedPriceDA(item.product.priceDA * item.quantity, locale)})
         </option>
       </select>
     </div>
@@ -156,13 +161,11 @@ export function CartPageClient() {
         <div className="flex flex-wrap items-center justify-between gap-4 pb-6">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-2xl font-black tracking-tight text-[#0B1528] sm:text-3xl">
-              MON PANIER
+              {t("pageTitle")}
             </h1>
             {cartCount > 0 && (
               <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
-                {cartCount} article{cartCount > 1 ? "s" : ""} réparti
-                {cartCount > 1 ? "s" : ""} en {activeFormulasCount} formule
-                {activeFormulasCount > 1 ? "s" : ""}
+                {t("itemsCount", { count: cartCount })} • {activeFormulasCount}
               </span>
             )}
           </div>
@@ -174,7 +177,7 @@ export function CartPageClient() {
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-rose-600 cursor-pointer"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              Vider tout le panier
+              {t("clearAll")}
             </button>
           )}
         </div>
@@ -185,26 +188,24 @@ export function CartPageClient() {
               <ShoppingBag className="h-8 w-8" />
             </div>
             <h2 className="mt-4 text-xl font-extrabold text-[#0B1528]">
-              Votre panier est vide pour le moment
+              {t("emptyTitle")}
             </h2>
             <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-slate-500">
-              Découvrez nos équipements de grandes marques garantis jusqu&apos;à 24 mois selon la
-              marque, sélectionnez vos produits préférés et profitez d&apos;une livraison rapide
-              dans les 58 wilayas.
+              {t("emptySubtitle")}
             </p>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <Link
                 href="/promotions"
                 className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white hover:bg-emerald-700"
               >
-                <span>Découvrir les promotions</span>
-                <ArrowRight className="h-4 w-4" />
+                <span>{tPromo("seeAll")}</span>
+                <ArrowRight className="h-4 w-4 rtl:rotate-180" />
               </Link>
               <Link
                 href="/categories"
                 className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-bold text-[#0B1528] hover:bg-slate-50"
               >
-                <span>Explorer les catégories</span>
+                <span>{t("exploreCatalog")}</span>
               </Link>
             </div>
           </div>
@@ -221,125 +222,134 @@ export function CartPageClient() {
                   <div className="flex flex-col gap-2 bg-[#0B1528] px-5 py-4 text-white sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex items-start gap-3">
                       <span className="rounded-md bg-emerald-600 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white shrink-0">
-                        FORMULE 1
+                        {t("formulaBadge", { num: 1 })}
                       </span>
                       <div>
-                        <h2 className="text-base font-extrabold">Mes achats cash</h2>
+                        <h2 className="text-base font-extrabold">{t("formula1Title")}</h2>
                         <p className="text-[11px] text-slate-300">
-                          Paiement direct à 100 % par BaridiMob ou en espèces à la livraison
-                          (aucun acompte).
+                          {t("formula1Desc")}
                         </p>
                       </div>
                     </div>
                     <span className="self-start rounded-md border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-slate-200 sm:self-auto shrink-0">
-                      {cashItems.reduce((s, i) => s + i.quantity, 0)} article
-                      {cashItems.reduce((s, i) => s + i.quantity, 0) > 1 ? "s" : ""}{" "}
-                      sélectionné
+                      {t("itemsSelected", {
+                        count: cashItems.reduce((s, i) => s + i.quantity, 0),
+                      })}
                     </span>
                   </div>
 
                   <div className="divide-y divide-slate-100 p-5">
-                    {cashItems.map((item) => (
-                      <div
-                        key={`${item.product.id}-f1-${item.selectedColor ?? ""}`}
-                        className="flex flex-col gap-4 py-4 first:pt-0 last:pb-0 sm:flex-row"
-                      >
-                        <div className="w-full sm:w-32 shrink-0 space-y-1.5">
-                          <div className="aspect-[4/3] overflow-hidden rounded-xl bg-[#F4F7FA]">
-                            <img
-                              src={item.product.image}
-                              alt={item.product.name}
-                              className="h-full w-full object-cover"
-                            />
-                          </div>
-                          <span className="block text-center text-[10px] font-semibold text-slate-500">
-                            {item.product.highlights[0] || item.product.categoryName}
-                          </span>
-                        </div>
-
-                        <div className="flex-1 min-w-0 space-y-3">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                              {item.product.brand}
-                            </span>
-                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
-                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                              En stock Alger
+                    {cashItems.map((item) => {
+                      const lp = localizeProduct(item.product, locale);
+                      return (
+                        <div
+                          key={`${item.product.id}-f1-${item.selectedColor ?? ""}`}
+                          className="flex flex-col gap-4 py-4 first:pt-0 last:pb-0 sm:flex-row"
+                        >
+                          <div className="w-full sm:w-32 shrink-0 space-y-1.5">
+                            <div className="aspect-[4/3] overflow-hidden rounded-xl bg-[#F4F7FA]">
+                              <img
+                                src={item.product.image}
+                                alt={lp.name}
+                                className="h-full w-full object-cover"
+                              />
+                            </div>
+                            <span className="block text-center text-[10px] font-semibold text-slate-500">
+                              {lp.highlights[0] || lp.categoryName}
                             </span>
                           </div>
 
-                          <Link
-                            href={`/produits/${item.product.slug}`}
-                            className="block text-sm font-extrabold text-[#0B1528] hover:text-emerald-700 sm:text-base"
-                          >
-                            {item.product.name}
-                          </Link>
-
-                          {item.selectedColor && (
-                            <span className="inline-block rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
-                              Couleur : {item.selectedColor}
-                            </span>
-                          )}
-
-                          <div className="grid grid-cols-1 gap-2 rounded-xl border border-slate-100 bg-slate-50 p-3 sm:grid-cols-2">
-                            <div>
-                              <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-400">
-                                PRIX CATALOGUE OFFICIEL
+                          <div className="flex-1 min-w-0 space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                {item.product.brand}
                               </span>
-                              <span className="text-sm font-extrabold text-[#0B1528]">
-                                {formatPriceDA(item.product.priceDA * item.quantity)}
+                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                                {t("inStockAlgiers")}
                               </span>
                             </div>
-                            <div>
-                              <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-400">
-                                MONTANT À RÉGLER
-                              </span>
-                              <span className="text-sm font-extrabold text-emerald-700">
-                                {formatPriceDA(item.product.priceDA * item.quantity)}{" "}
-                                <span className="text-[10px] font-medium text-slate-500">
-                                  (100% à réception)
-                                </span>
-                              </span>
-                            </div>
-                          </div>
 
-                          <div className="flex flex-wrap items-center justify-between gap-3">
-                            <div className="flex flex-wrap items-center gap-3">
-                              {renderQuantityControls(item)}
-                              {renderFormulaSelector(item)}
-                            </div>
-
-                            <button
-                              type="button"
-                              onClick={() =>
-                              removeFromCart(
-                                item.product.id,
-                                item.formula,
-                                item.selectedColor ?? ""
-                              )
-                            }
-                              className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:underline cursor-pointer"
+                            <Link
+                              href={`/produits/${item.product.slug}`}
+                              className="block text-sm font-extrabold text-[#0B1528] hover:text-emerald-700 sm:text-base"
                             >
-                              <Trash2 className="h-3.5 w-3.5" />
-                              Supprimer
-                            </button>
+                              {lp.name}
+                            </Link>
+
+                            <div className="flex flex-wrap items-center gap-2">
+                              {item.selectedColor && (
+                                <span className="inline-block rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                                  {t("colorLabel", { color: item.selectedColor })}
+                                </span>
+                              )}
+                              <WarrantyBadge
+                                warrantyInput={item.product}
+                                locale={locale}
+                                variant="rule"
+                              />
+                            </div>
+
+                            <div className="grid grid-cols-1 gap-2 rounded-xl border border-slate-100 bg-slate-50 p-3 sm:grid-cols-2">
+                              <div>
+                                <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-400">
+                                  {t("officialCatalogPrice")}
+                                </span>
+                                <span className="text-sm font-extrabold text-[#0B1528]">
+                                  {formatLocalizedPriceDA(item.product.priceDA * item.quantity, locale)}
+                                </span>
+                              </div>
+                              <div>
+                                <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-400">
+                                  {t("amountToPay")}
+                                </span>
+                                <span className="text-sm font-extrabold text-emerald-700">
+                                  {formatLocalizedPriceDA(item.product.priceDA * item.quantity, locale)}{" "}
+                                  <span className="text-[10px] font-medium text-slate-500">
+                                    {t("atDeliveryPct")}
+                                  </span>
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                              <div className="flex flex-wrap items-center gap-3">
+                                {renderQuantityControls(item)}
+                                {renderFormulaSelector(item)}
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  removeFromCart(
+                                    item.product.id,
+                                    item.formula,
+                                    item.selectedColor ?? ""
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:underline cursor-pointer"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                {t("remove")}
+                              </button>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
 
                   <div className="flex flex-col gap-3 border-t border-slate-100 bg-slate-50/70 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        SOUS-TOTAL ACHATS CASH
+                        {t("cashSubtotalTitle")}
                       </span>
                       <div className="flex items-baseline gap-2">
                         <span className="text-lg font-black text-[#0B1528]">
-                          {formatPriceDA(cashTotal)}
+                          {formatLocalizedPriceDA(cashTotal, locale)}
                         </span>
                         <span className="text-[11px] font-semibold text-emerald-700">
-                          (Aucun acompte requis)
+                          {t("noAdvanceRequired")}
                         </span>
                       </div>
                     </div>
@@ -348,8 +358,8 @@ export function CartPageClient() {
                       href="/commander/cash"
                       className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-emerald-700"
                     >
-                      <span>Continuer ma commande Cash</span>
-                      <ArrowRight className="h-4 w-4" />
+                      <span>{t("continueCashBtn")}</span>
+                      <ArrowRight className="h-4 w-4 rtl:rotate-180" />
                     </Link>
                   </div>
                 </section>
@@ -364,28 +374,29 @@ export function CartPageClient() {
                   <div className="flex flex-col gap-2 bg-[#0B1528] px-5 py-4 text-white sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex items-start gap-3">
                       <span className="rounded-md bg-emerald-600 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white shrink-0">
-                        FORMULE 2
+                        {t("formulaBadge", { num: 2 })}
                       </span>
                       <div>
-                        <h2 className="text-base font-extrabold">Mes achats avec avance libre</h2>
+                        <h2 className="text-base font-extrabold">{t("formula2Title")}</h2>
                         <p className="text-[11px] text-slate-300">
-                          Vous donnez le montant d&apos;avance de votre choix au début (aucun montant
-                          exigé) et vous finissez de payer le reste sous 3 mois maximum.
+                          {t("formula2Desc")}
                         </p>
                       </div>
                     </div>
                     <span className="self-start rounded-md border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-slate-200 sm:self-auto shrink-0">
-                      {advanceItems.reduce((s, i) => s + i.quantity, 0)} article
-                      {advanceItems.reduce((s, i) => s + i.quantity, 0) > 1 ? "s" : ""}{" "}
-                      sélectionné
+                      {t("itemsSelected", {
+                        count: advanceItems.reduce((s, i) => s + i.quantity, 0),
+                      })}
                     </span>
                   </div>
 
                   <div className="divide-y divide-slate-100 p-5">
                     {advanceItems.map((item) => {
+                      const lp = localizeProduct(item.product, locale);
                       const itemTotal = item.product.priceDA * item.quantity;
                       const deposit = computeAdvanceDeposit(item);
                       const rest = Math.max(0, itemTotal - deposit);
+                      void rest;
 
                       return (
                         <div
@@ -396,12 +407,12 @@ export function CartPageClient() {
                             <div className="aspect-[4/3] overflow-hidden rounded-xl bg-[#F4F7FA]">
                               <img
                                 src={item.product.image}
-                                alt={item.product.name}
+                                alt={lp.name}
                                 className="h-full w-full object-cover"
                               />
                             </div>
                             <span className="block text-center text-[10px] font-semibold text-slate-500">
-                              {item.product.highlights[0] || item.product.categoryName}
+                              {lp.highlights[0] || lp.categoryName}
                             </span>
                           </div>
 
@@ -412,7 +423,7 @@ export function CartPageClient() {
                               </span>
                               <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
                                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                                Réservation immédiate garantie
+                                {t("immediateReservation")}
                               </span>
                             </div>
 
@@ -420,49 +431,56 @@ export function CartPageClient() {
                               href={`/produits/${item.product.slug}`}
                               className="block text-sm font-extrabold text-[#0B1528] hover:text-emerald-700 sm:text-base"
                             >
-                              {item.product.name}
+                              {lp.name}
                             </Link>
 
-                            {item.selectedColor && (
-                              <span className="inline-block rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
-                                Couleur : {item.selectedColor}
-                              </span>
-                            )}
+                            <div className="flex flex-wrap items-center gap-2">
+                              {item.selectedColor && (
+                                <span className="inline-block rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                                  {t("colorLabel", { color: item.selectedColor })}
+                                </span>
+                              )}
+                              <WarrantyBadge
+                                warrantyInput={item.product}
+                                locale={locale}
+                                variant="rule"
+                              />
+                            </div>
 
                             <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
                               <ShieldCheck className="h-3.5 w-3.5" />
-                              Formule sélectionnée : Achat avec Avance (Prix garanti 0 DA frais)
+                              {t("selectedFormulaAdvance")}
                             </span>
 
                             <div className="grid grid-cols-1 gap-2 rounded-xl border border-slate-100 bg-slate-50 p-3 sm:grid-cols-3">
                               <div>
                                 <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-400">
-                                  PRIX NORMAL TOTAL
+                                  {t("normalTotalPrice")}
                                 </span>
                                 <span className="text-sm font-extrabold text-[#0B1528]">
-                                  {formatPriceDA(itemTotal)}
+                                  {formatLocalizedPriceDA(itemTotal, locale)}
                                 </span>
                               </div>
                               <div>
                                 <span className="block text-[9px] font-bold uppercase tracking-wider text-emerald-700">
-                                  ▸ AVANCE INITIALE (LIBRE)
+                                  {t("initialAdvanceFree")}
                                 </span>
                                 <span className="text-sm font-extrabold text-emerald-700">
-                                  Montant au choix
+                                  {t("choiceAmount")}
                                 </span>
                                 <span className="block text-[10px] text-slate-500">
-                                  BaridiMob, Edahabia, Visa / PayPal
+                                  {t("advanceMethodsShort")}
                                 </span>
                               </div>
                               <div>
                                 <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-400">
-                                  DÉLAI POUR SOLDER
+                                  {t("balanceDelay")}
                                 </span>
                                 <span className="text-sm font-extrabold text-[#0B1528]">
-                                  3 mois (90 jours max)
+                                  {t("max90Days")}
                                 </span>
                                 <span className="block text-[10px] text-slate-500">
-                                  0% intérêt • Sans frais
+                                  {t("zeroInterestNoFees")}
                                 </span>
                               </div>
                             </div>
@@ -476,16 +494,16 @@ export function CartPageClient() {
                               <button
                                 type="button"
                                 onClick={() =>
-                              removeFromCart(
-                                item.product.id,
-                                item.formula,
-                                item.selectedColor ?? ""
-                              )
-                            }
+                                  removeFromCart(
+                                    item.product.id,
+                                    item.formula,
+                                    item.selectedColor ?? ""
+                                  )
+                                }
                                 className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:underline cursor-pointer"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
-                                Supprimer
+                                {t("remove")}
                               </button>
                             </div>
                           </div>
@@ -497,14 +515,16 @@ export function CartPageClient() {
                   <div className="flex flex-col gap-3 border-t border-slate-100 bg-slate-50/70 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        TOTAL FORMULE AVEC AVANCE : {formatPriceDA(advanceTotal)}
+                        {t("totalWithAdvanceLabel", {
+                          amount: formatLocalizedPriceDA(advanceTotal, locale),
+                        })}
                       </span>
                       <div className="flex flex-wrap items-baseline gap-2">
                         <span className="text-lg font-black text-emerald-700">
-                          Avance initiale libre (au choix)
+                          {t("initialAdvanceChoiceTitle")}
                         </span>
                         <span className="text-[11px] text-slate-500">
-                          (Solde complet sous 3 mois maximum • 0 % frais)
+                          {t("balance3MonthsShort")}
                         </span>
                       </div>
                     </div>
@@ -513,8 +533,8 @@ export function CartPageClient() {
                       href="/commander/avance"
                       className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-emerald-700"
                     >
-                      <span>Continuer avec mon avance</span>
-                      <ArrowRight className="h-4 w-4" />
+                      <span>{t("continueAdvanceBtn")}</span>
+                      <ArrowRight className="h-4 w-4 rtl:rotate-180" />
                     </Link>
                   </div>
                 </section>
@@ -529,28 +549,27 @@ export function CartPageClient() {
                   <div className="flex flex-col gap-2 bg-[#0B1528] px-5 py-4 text-white sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex items-start gap-3">
                       <span className="rounded-md bg-emerald-600 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white shrink-0">
-                        FORMULE 3
+                        {t("formulaBadge", { num: 3 })}
                       </span>
                       <div>
                         <h2 className="text-base font-extrabold">
-                          Mes achats en facilité (3 mois sans intérêt)
+                          {t("formula3Title")}
                         </h2>
                         <p className="text-[11px] text-slate-300">
-                          Versements libres en boutique ou par BaridiMob sur 3 mois max.
-                          L&apos;appareil vous demeure réservé en entrepôt jusqu&apos;au
-                          solde complet.
+                          {t("formula3Desc")}
                         </p>
                       </div>
                     </div>
                     <span className="self-start rounded-md border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-slate-200 sm:self-auto shrink-0">
-                      {installmentItems.reduce((s, i) => s + i.quantity, 0)} article
-                      {installmentItems.reduce((s, i) => s + i.quantity, 0) > 1 ? "s" : ""}{" "}
-                      sélectionné
+                      {t("itemsSelected", {
+                        count: installmentItems.reduce((s, i) => s + i.quantity, 0),
+                      })}
                     </span>
                   </div>
 
                   <div className="divide-y divide-slate-100 p-5">
                     {installmentItems.map((item) => {
+                      const lp = localizeProduct(item.product, locale);
                       const itemTotal = item.product.priceDA * item.quantity;
                       return (
                         <div
@@ -561,12 +580,12 @@ export function CartPageClient() {
                             <div className="aspect-[4/3] overflow-hidden rounded-xl bg-[#F4F7FA]">
                               <img
                                 src={item.product.image}
-                                alt={item.product.name}
+                                alt={lp.name}
                                 className="h-full w-full object-cover"
                               />
                             </div>
                             <span className="block text-center text-[10px] font-semibold text-slate-500">
-                              {item.product.highlights[0] || item.product.categoryName}
+                              {lp.highlights[0] || lp.categoryName}
                             </span>
                           </div>
 
@@ -581,36 +600,42 @@ export function CartPageClient() {
                               href={`/produits/${item.product.slug}`}
                               className="block text-sm font-extrabold text-[#0B1528] hover:text-emerald-700 sm:text-base"
                             >
-                              {item.product.name}
+                              {lp.name}
                             </Link>
 
-                            {item.selectedColor && (
-                              <span className="inline-block rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
-                                Couleur : {item.selectedColor}
-                              </span>
-                            )}
+                            <div className="flex flex-wrap items-center gap-2">
+                              {item.selectedColor && (
+                                <span className="inline-block rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                                  {t("colorLabel", { color: item.selectedColor })}
+                                </span>
+                              )}
+                              <WarrantyBadge
+                                warrantyInput={item.product}
+                                locale={locale}
+                                variant="rule"
+                              />
+                            </div>
 
                             <span className="inline-flex items-center gap-1.5 rounded-md border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700">
-                              Formule sélectionnée : Facilité 3 mois (Strict 0 DA de frais / 0%
-                              intérêt)
+                              {t("selectedFormulaFacilite")}
                             </span>
 
                             <div className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-3 space-y-2.5">
                               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                                 <div>
                                   <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-400">
-                                    PRIX NORMAL CATALOGUE
+                                    {t("normalCatalogPrice")}
                                   </span>
                                   <span className="text-sm font-extrabold text-[#0B1528]">
-                                    {formatPriceDA(itemTotal)}
+                                    {formatLocalizedPriceDA(itemTotal, locale)}
                                   </span>
                                 </div>
-                                <div className="sm:text-right">
+                                <div className="sm:text-end">
                                   <span className="block text-[9px] font-bold uppercase tracking-wider text-indigo-700">
-                                    DURÉE DE BLOCAGE
+                                    {t("lockDuration")}
                                   </span>
                                   <span className="text-sm font-extrabold text-[#0B1528]">
-                                    90 Jours max (3 Mois)
+                                    {t("max90Days")}
                                   </span>
                                 </div>
                               </div>
@@ -618,7 +643,7 @@ export function CartPageClient() {
                               <div className="border-t border-indigo-100 pt-2 text-[10px] text-slate-600">
                                 <span className="flex items-start gap-1.5">
                                   <Calendar className="mt-0.5 h-3.5 w-3.5 shrink-0 text-indigo-600" />
-                                  Mise à disposition : immédiate au magasin dès versement final.
+                                  {t("warehouseAvailability")}
                                 </span>
                               </div>
                             </div>
@@ -632,16 +657,16 @@ export function CartPageClient() {
                               <button
                                 type="button"
                                 onClick={() =>
-                              removeFromCart(
-                                item.product.id,
-                                item.formula,
-                                item.selectedColor ?? ""
-                              )
-                            }
+                                  removeFromCart(
+                                    item.product.id,
+                                    item.formula,
+                                    item.selectedColor ?? ""
+                                  )
+                                }
                                 className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:underline cursor-pointer"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
-                                Supprimer
+                                {t("remove")}
                               </button>
                             </div>
                           </div>
@@ -653,14 +678,14 @@ export function CartPageClient() {
                   <div className="flex flex-col gap-3 border-t border-slate-100 bg-slate-50/70 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        TOTAL ACHAT EN FACILITÉ 3 MOIS
+                        {t("totalFaciliteTitle")}
                       </span>
                       <div className="flex items-baseline gap-2">
                         <span className="text-lg font-black text-[#0B1528]">
-                          {formatPriceDA(installmentTotal)}
+                          {formatLocalizedPriceDA(installmentTotal, locale)}
                         </span>
                         <span className="text-[11px] font-semibold text-emerald-700">
-                          (0 DA intérêt • Prix normal)
+                          {t("zeroInterestNormalPrice")}
                         </span>
                       </div>
                     </div>
@@ -669,8 +694,8 @@ export function CartPageClient() {
                       href="/commander/facilite"
                       className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0B1528] px-5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-slate-800"
                     >
-                      <span>Continuer ma demande de facilité</span>
-                      <ArrowRight className="h-4 w-4" />
+                      <span>{t("continueFaciliteBtn")}</span>
+                      <ArrowRight className="h-4 w-4 rtl:rotate-180" />
                     </Link>
                   </div>
                 </section>
@@ -684,11 +709,11 @@ export function CartPageClient() {
                   <div className="flex items-center gap-2">
                     <ClipboardList className="h-4.5 w-4.5 text-emerald-600" />
                     <h2 className="text-base font-extrabold text-[#0B1528]">
-                      Récapitulatif global
+                      {t("globalSummaryTitle")}
                     </h2>
                   </div>
                   <span className="rounded-md bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700">
-                    {cartCount} article{cartCount > 1 ? "s" : ""}
+                    {t("itemsCount", { count: cartCount })}
                   </span>
                 </div>
 
@@ -696,10 +721,7 @@ export function CartPageClient() {
                 <div className="flex items-start gap-2.5 rounded-xl bg-slate-50 border border-slate-100 p-3 text-[11px] leading-relaxed text-slate-600">
                   <Info className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
                   <p>
-                    Ce panier consolide l&apos;ensemble de vos sélections suivant des
-                    modalités propres à chaque formule (Comptant, Avance partielle ou
-                    étalement sur 3 mois). Les règlements s&apos;effectuent par formule
-                    indépendante.
+                    {t("consolidatedNote")}
                   </p>
                 </div>
 
@@ -709,15 +731,16 @@ export function CartPageClient() {
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <span className="font-bold text-[#0B1528]">
-                          • Sous-total Cash ({cashItems.reduce((s, i) => s + i.quantity, 0)}{" "}
-                          article{cashItems.reduce((s, i) => s + i.quantity, 0) > 1 ? "s" : ""})
+                          {t("cashSubtotalLine", {
+                            count: cashItems.reduce((s, i) => s + i.quantity, 0),
+                          })}
                         </span>
                         <span className="block text-[10px] text-slate-500">
-                          Règlement direct BaridiMob ou à la livraison
+                          {t("cashSummarySub")}
                         </span>
                       </div>
                       <span className="font-extrabold text-[#0B1528] shrink-0">
-                        {formatPriceDA(cashTotal)}
+                        {formatLocalizedPriceDA(cashTotal, locale)}
                       </span>
                     </div>
                   )}
@@ -726,21 +749,21 @@ export function CartPageClient() {
                     <div className="space-y-1">
                       <div className="flex items-start justify-between gap-2">
                         <span className="font-bold text-[#0B1528]">
-                          • Sous-total Avec Avance (
-                          {advanceItems.reduce((s, i) => s + i.quantity, 0)} article
-                          {advanceItems.reduce((s, i) => s + i.quantity, 0) > 1 ? "s" : ""})
+                          {t("advanceSubtotalLine", {
+                            count: advanceItems.reduce((s, i) => s + i.quantity, 0),
+                          })}
                         </span>
                         <span className="font-extrabold text-[#0B1528] shrink-0">
-                          {formatPriceDA(advanceTotal)}
+                          {formatLocalizedPriceDA(advanceTotal, locale)}
                         </span>
                       </div>
-                      <div className="flex justify-between pl-2 text-[11px] text-emerald-700 font-semibold">
-                        <span>- Acompte initial à verser :</span>
-                        <span>{formatPriceDA(advanceDepositTotal)}</span>
+                      <div className="flex justify-between ps-2 text-[11px] text-emerald-700 font-semibold">
+                        <span>{t("depositLineLabel")}</span>
+                        <span>{formatLocalizedPriceDA(advanceDepositTotal, locale)}</span>
                       </div>
-                      <div className="flex justify-between pl-2 text-[11px] text-slate-500">
-                        <span>- Solde restant à la livraison :</span>
-                        <span>{formatPriceDA(advanceRestTotal)}</span>
+                      <div className="flex justify-between ps-2 text-[11px] text-slate-500">
+                        <span>{t("restLineLabel")}</span>
+                        <span>{formatLocalizedPriceDA(advanceRestTotal, locale)}</span>
                       </div>
                     </div>
                   )}
@@ -749,19 +772,16 @@ export function CartPageClient() {
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <span className="font-bold text-[#0B1528]">
-                          • Sous-total Facilité 3 mois (
-                          {installmentItems.reduce((s, i) => s + i.quantity, 0)} article
-                          {installmentItems.reduce((s, i) => s + i.quantity, 0) > 1
-                            ? "s"
-                            : ""}
-                          )
+                          {t("faciliteSubtotalLine", {
+                            count: installmentItems.reduce((s, i) => s + i.quantity, 0),
+                          })}
                         </span>
                         <span className="block text-[10px] text-slate-500">
-                          Versements libres sur 90j • 0 % intérêt
+                          {t("faciliteSummarySub")}
                         </span>
                       </div>
                       <span className="font-extrabold text-[#0B1528] shrink-0">
-                        {formatPriceDA(installmentTotal)}
+                        {formatLocalizedPriceDA(installmentTotal, locale)}
                       </span>
                     </div>
                   )}
@@ -771,22 +791,22 @@ export function CartPageClient() {
                 <div>
                   <div className="flex items-baseline justify-between">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                      VALEUR GLOBALE
+                      {t("globalValueTitle")}
                     </span>
                     <span className="text-2xl font-black tracking-tight text-[#0B1528]">
-                      {formatPriceDA(cartTotalDA)}
+                      {formatLocalizedPriceDA(cartTotalDA, locale)}
                     </span>
                   </div>
                   <p className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
                     <CheckCircle2 className="h-3.5 w-3.5" />
-                    Prix normal public exactement garanti sans surcoût
+                    {t("priceGuaranteedNoExtra")}
                   </p>
                 </div>
 
                 {/* Accès rapide aux étapes */}
                 <div>
                   <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">
-                    ACCÈS RAPIDE AUX ÉTAPES :
+                    {t("quickJumpSteps")}
                   </span>
                   <div className="grid grid-cols-3 gap-2">
                     <button
@@ -795,7 +815,7 @@ export function CartPageClient() {
                       onClick={() => scrollToFormula("formule-1")}
                       className="rounded-lg border border-emerald-200 bg-emerald-50 py-1.5 text-[11px] font-bold text-emerald-700 hover:bg-emerald-100 disabled:opacity-40 cursor-pointer"
                     >
-                      1. Cash
+                      {t("step1Short")}
                     </button>
                     <button
                       type="button"
@@ -803,7 +823,7 @@ export function CartPageClient() {
                       onClick={() => scrollToFormula("formule-2")}
                       className="rounded-lg border border-emerald-200 bg-emerald-50 py-1.5 text-[11px] font-bold text-emerald-700 hover:bg-emerald-100 disabled:opacity-40 cursor-pointer"
                     >
-                      2. Avance
+                      {t("step2Short")}
                     </button>
                     <button
                       type="button"
@@ -811,7 +831,7 @@ export function CartPageClient() {
                       onClick={() => scrollToFormula("formule-3")}
                       className="rounded-lg border border-indigo-200 bg-indigo-50 py-1.5 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100 disabled:opacity-40 cursor-pointer"
                     >
-                      3. Facilité
+                      {t("step3Short")}
                     </button>
                   </div>
                 </div>
@@ -820,15 +840,15 @@ export function CartPageClient() {
                 <ul className="space-y-2 border-t border-slate-100 pt-4 text-[11px] text-slate-600">
                   <li className="flex items-start gap-2">
                     <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                    <span>Garantie jusqu&apos;à 24 mois (selon la marque disponible en Algérie)</span>
+                    <span>{t("reassuranceWarranty")}</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <Truck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                    <span>Déballage et vérification physique avant tout paiement</span>
+                    <span>{t("reassuranceUnpack")}</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                    <span>Conseillers disponibles 6j/7 au 0793 72 26 48</span>
+                    <span dir="ltr">{t("reassuranceAdvisors")}</span>
                   </li>
                 </ul>
 
@@ -839,7 +859,7 @@ export function CartPageClient() {
                   className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 py-2.5 text-xs font-bold text-[#0B1528] transition-colors hover:border-emerald-500 hover:bg-emerald-50/50"
                 >
                   <MessageCircle className="h-4 w-4 text-emerald-600" />
-                  <span>Une question sur les formules ? WhatsApp direct</span>
+                  <span>{t("whatsappFormulaCta")}</span>
                 </a>
               </div>
 
@@ -850,11 +870,10 @@ export function CartPageClient() {
                 </span>
                 <div>
                   <h3 className="text-xs font-extrabold text-[#0B1528]">
-                    Expédition assurée dans les 58 Wilayas
+                    {t("insuredShippingTitle")}
                   </h3>
                   <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
-                    Du Nord au Grand Sud, nos transporteurs partenaires spécialisés
-                    acheminent vos gros appareils sous assurance intégrale.
+                    {t("insuredShippingDesc")}
                   </p>
                 </div>
               </div>
@@ -869,7 +888,7 @@ export function CartPageClient() {
           className="fixed inset-0 z-50 flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
-          aria-label="Validation de commande"
+          aria-label={t("modalAriaLabel")}
         >
           <div
             className="fixed inset-0 bg-slate-900/55 backdrop-blur-xs"
@@ -879,8 +898,8 @@ export function CartPageClient() {
             <button
               type="button"
               onClick={() => setCheckoutFormula(null)}
-              aria-label="Fermer"
-              className="absolute right-4 top-4 rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+              aria-label={t("close")}
+              className="absolute end-4 top-4 rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
             >
               <X className="h-5 w-5" />
             </button>
@@ -891,43 +910,46 @@ export function CartPageClient() {
                   <CheckCircle2 className="h-8 w-8" />
                 </div>
                 <h3 className="text-xl font-extrabold text-[#0B1528]">
-                  Demande enregistrée avec succès !
+                  {t("modalSuccessTitle")}
                 </h3>
                 <p className="text-sm text-slate-600">
-                  Merci <strong>{customerName}</strong>. Un conseiller Électroménager Monde
-                  vous contactera au <strong>{customerPhone}</strong> pour confirmer la
-                  livraison vers <strong>{customerWilaya}</strong>.
+                  {t("modalSuccessDesc", {
+                    name: customerName,
+                    phone: customerPhone,
+                    wilaya: customerWilaya,
+                  })}
                 </p>
                 <button
                   type="button"
                   onClick={() => setCheckoutFormula(null)}
                   className="mt-4 rounded-xl bg-emerald-600 px-6 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 cursor-pointer"
                 >
-                  Fermer
+                  {t("close")}
                 </button>
               </div>
             ) : (
               <form onSubmit={handleConfirmOrder} className="space-y-4">
                 <div>
                   <span className="rounded-md bg-emerald-600 px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-white">
-                    FORMULE {checkoutFormula}
+                    {t("formulaBadge", { num: checkoutFormula })}
                   </span>
                   <h3 className="mt-2 text-lg font-extrabold text-[#0B1528]">
                     {checkoutFormula === 1
-                      ? "Finaliser votre commande Cash"
+                      ? t("modalCashTitle")
                       : checkoutFormula === 2
-                      ? "Confirmer votre réservation avec Avance"
-                      : "Déposer votre demande Facilité 3 mois"}
+                      ? t("modalAdvanceTitle")
+                      : t("modalFaciliteTitle")}
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Montant concerné :{" "}
+                    {t("modalAmountLabel")}{" "}
                     <strong className="text-[#0B1528]">
-                      {formatPriceDA(
+                      {formatLocalizedPriceDA(
                         checkoutFormula === 1
                           ? cashTotal
                           : checkoutFormula === 2
                           ? advanceDepositTotal
-                          : installmentTotal
+                          : installmentTotal,
+                        locale
                       )}
                     </strong>
                   </p>
@@ -936,25 +958,26 @@ export function CartPageClient() {
                 <div className="space-y-3">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Nom et prénom *
+                      {t("modalNameLabel")}
                     </label>
                     <input
                       required
                       type="text"
                       value={customerName}
                       onChange={(e) => setCustomerName(e.target.value)}
-                      placeholder="Ex : Amine Benali"
+                      placeholder={t("modalNamePlaceholder")}
                       className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
                     />
                   </div>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Téléphone (Algérie) *
+                        {t("modalPhoneLabel")}
                       </label>
                       <input
                         required
                         type="tel"
+                        dir="ltr"
                         value={customerPhone}
                         onChange={(e) => setCustomerPhone(e.target.value)}
                         placeholder="0550 00 00 00"
@@ -963,7 +986,7 @@ export function CartPageClient() {
                     </div>
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Wilaya de livraison *
+                        {t("modalWilayaLabel")}
                       </label>
                       <select
                         value={customerWilaya}
@@ -978,20 +1001,20 @@ export function CartPageClient() {
                         <option>23 - Annaba</option>
                         <option>06 - Béjaïa</option>
                         <option>15 - Tizi Ouzou</option>
-                        <option>Autre Wilaya (58 Wilayas)</option>
+                        <option>{t("otherWilaya")}</option>
                       </select>
                     </div>
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Adresse complète *
+                      {t("modalAddressLabel")}
                     </label>
                     <input
                       required
                       type="text"
                       value={customerAddress}
                       onChange={(e) => setCustomerAddress(e.target.value)}
-                      placeholder="Commune, quartier, repère..."
+                      placeholder={t("modalAddressPlaceholder")}
                       className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
                     />
                   </div>
@@ -1001,7 +1024,7 @@ export function CartPageClient() {
                   type="submit"
                   className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white hover:bg-emerald-700 cursor-pointer"
                 >
-                  Confirmer ma demande
+                  {t("modalConfirmBtn")}
                 </button>
               </form>
             )}

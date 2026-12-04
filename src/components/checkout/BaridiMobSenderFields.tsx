@@ -1,7 +1,9 @@
 "use client";
 
 import React from "react";
+import { useTranslations } from "next-intl";
 import { CreditCard, Hash, Phone, User } from "lucide-react";
+import type { AppLocale } from "@/i18n/routing";
 
 export interface BaridiMobPayerInfo {
   senderRip: string;
@@ -10,19 +12,34 @@ export interface BaridiMobPayerInfo {
   transactionRef: string;
 }
 
-export function validateBaridiMobPayerInfo(info: BaridiMobPayerInfo): string | null {
+export function validateBaridiMobPayerInfo(
+  info: BaridiMobPayerInfo,
+  locale: AppLocale = "fr"
+): string | null {
   const digitsRip = info.senderRip.replace(/\s+/g, "");
   if (!/^\d{10,22}$/.test(digitsRip)) {
-    return "Veuillez saisir votre numéro RIP BaridiMob (20 chiffres) ou numéro CCP valide.";
+    return locale === "en"
+      ? "Please enter a valid 20-digit BaridiMob RIP or CCP account number."
+      : locale === "ar"
+        ? "يرجى إدخال رقم RIP بريدي موب (20 رقماً) أو رقم CCP صالح."
+        : "Veuillez saisir votre numéro RIP BaridiMob (20 chiffres) ou numéro CCP valide.";
   }
 
   if (info.senderAccountName.trim().length < 2) {
-    return "Veuillez saisir le nom du titulaire du compte BaridiMob.";
+    return locale === "en"
+      ? "Please enter the BaridiMob account holder's name."
+      : locale === "ar"
+        ? "يرجى إدخال اسم صاحب حساب بريدي موب."
+        : "Veuillez saisir le nom du titulaire du compte BaridiMob.";
   }
 
   const cleanedPhone = info.senderPhone.replace(/[\s.-]/g, "");
   if (!/^(0[567]\d{8}|02\d{7}|\+213[567]\d{8})$/.test(cleanedPhone)) {
-    return "Veuillez saisir le numéro de téléphone algérien lié à votre compte BaridiMob.";
+    return locale === "en"
+      ? "Please enter the Algerian phone number linked to your BaridiMob account."
+      : locale === "ar"
+        ? "يرجى إدخال رقم الهاتف الجزائري المرتبط بحساب بريدي موب."
+        : "Veuillez saisir le numéro de téléphone algérien lié à votre compte BaridiMob.";
   }
 
   return null;
@@ -47,6 +64,7 @@ export function BaridiMobSenderFields({
   idPrefix,
   onActivate,
 }: BaridiMobSenderFieldsProps) {
+  const t = useTranslations("Checkout");
   const canFillFromCustomer =
     (fallbackName.trim().length > 0 && !value.senderAccountName.trim()) ||
     (fallbackPhone.trim().length > 0 && !value.senderPhone.trim());
@@ -70,10 +88,10 @@ export function BaridiMobSenderFields({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-xs font-extrabold text-[#0B1528]">
-            Vos informations BaridiMob pour effectuer le paiement
+            {t("baridiBoxTitle")}
           </p>
           <p className="text-[11px] text-slate-500">
-            Renseignez le compte émetteur utilisé pour votre virement BaridiMob / CCP
+            {t("baridiBoxSub")}
           </p>
         </div>
 
@@ -83,7 +101,7 @@ export function BaridiMobSenderFields({
             onClick={handleAutofill}
             className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 hover:bg-emerald-100 cursor-pointer"
           >
-            Reprendre nom &amp; tél
+            {t("reuseNamePhone")}
           </button>
         )}
       </div>
@@ -94,20 +112,21 @@ export function BaridiMobSenderFields({
             htmlFor={`${idPrefix}-rip`}
             className="mb-1 block text-[11px] font-bold text-[#0B1528]"
           >
-            Votre RIP BaridiMob / N° CCP <span className="text-rose-500">*</span>
+            {t("baridiRipInputLabel")} <span className="text-rose-500">*</span>
           </label>
           <div className="relative">
-            <CreditCard className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <CreditCard className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input
               id={`${idPrefix}-rip`}
               type="text"
               inputMode="numeric"
+              dir="ltr"
               required={required}
               value={value.senderRip}
               onFocus={() => onActivate?.()}
               onChange={(e) => handleFieldChange("senderRip", e.target.value)}
               placeholder="00799999000012345645"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-3 font-mono text-xs font-semibold text-[#0B1528] placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 ps-9 pe-3 font-mono text-xs font-semibold text-[#0B1528] placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none"
             />
           </div>
         </div>
@@ -117,10 +136,10 @@ export function BaridiMobSenderFields({
             htmlFor={`${idPrefix}-holder`}
             className="mb-1 block text-[11px] font-bold text-[#0B1528]"
           >
-            Titulaire du compte BaridiMob <span className="text-rose-500">*</span>
+            {t("baridiSenderName")} <span className="text-rose-500">*</span>
           </label>
           <div className="relative">
-            <User className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <User className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input
               id={`${idPrefix}-holder`}
               type="text"
@@ -129,7 +148,7 @@ export function BaridiMobSenderFields({
               onFocus={() => onActivate?.()}
               onChange={(e) => handleFieldChange("senderAccountName", e.target.value)}
               placeholder="KARIM BENALI"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-3 text-xs font-medium text-[#0B1528] placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 ps-9 pe-3 text-xs font-medium text-[#0B1528] placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none"
             />
           </div>
         </div>
@@ -139,19 +158,20 @@ export function BaridiMobSenderFields({
             htmlFor={`${idPrefix}-phone`}
             className="mb-1 block text-[11px] font-bold text-[#0B1528]"
           >
-            N° de téléphone lié à BaridiMob <span className="text-rose-500">*</span>
+            {t("baridiSenderPhone")} <span className="text-rose-500">*</span>
           </label>
           <div className="relative">
-            <Phone className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <Phone className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input
               id={`${idPrefix}-phone`}
               type="tel"
+              dir="ltr"
               required={required}
               value={value.senderPhone}
               onFocus={() => onActivate?.()}
               onChange={(e) => handleFieldChange("senderPhone", e.target.value)}
               placeholder="0550 12 34 56"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-3 text-xs font-medium text-[#0B1528] placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 ps-9 pe-3 text-xs font-medium text-[#0B1528] placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none"
             />
           </div>
         </div>
@@ -161,19 +181,20 @@ export function BaridiMobSenderFields({
             htmlFor={`${idPrefix}-ref`}
             className="mb-1 block text-[11px] font-bold text-[#0B1528]"
           >
-            Référence / N° de transaction{" "}
-            <span className="font-normal text-slate-400">(Facultatif)</span>
+            {t("baridiTxRef")}{" "}
+            <span className="font-normal text-slate-400">{t("optionalTag")}</span>
           </label>
           <div className="relative">
-            <Hash className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <Hash className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input
               id={`${idPrefix}-ref`}
               type="text"
+              dir="ltr"
               value={value.transactionRef}
               onFocus={() => onActivate?.()}
               onChange={(e) => handleFieldChange("transactionRef", e.target.value)}
-              placeholder="Ex : BM-2026-845912"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-3 text-xs font-medium text-[#0B1528] placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none"
+              placeholder="BM-2026-845912"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 ps-9 pe-3 text-xs font-medium text-[#0B1528] placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none"
             />
           </div>
         </div>

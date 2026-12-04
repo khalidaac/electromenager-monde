@@ -1,6 +1,7 @@
 import { ALL_BRANDS, ALL_CATEGORIES, BRANDS } from "@/data/catalog";
 import { getAllSearchableProducts, getProductColorOptions } from "@/data/productDetails";
 import { PROMO_ITEMS } from "@/data/promotions";
+import { buildDefaultWarrantyFields, resolveProductWarranty } from "@/data/warranty";
 import { BARIDIMOB_OFFICIAL_ACCOUNT } from "@/data/wilayas";
 import type {
   AdminBrand,
@@ -77,6 +78,7 @@ function buildInitialProducts(): AdminProduct[] {
     // Quelques niveaux de stock réalistes pour démontrer les alertes dans Stocks
     const stockPattern = [14, 9, 3, 18, 0, 7, 2, 12, 6, 15, 4, 11, 20, 3, 8, 5];
     const stockQuantity = stockPattern[index % stockPattern.length];
+    const warranty = resolveProductWarranty(p);
     return {
       ...p,
       inStock: stockQuantity > 0,
@@ -85,7 +87,12 @@ function buildInitialProducts(): AdminProduct[] {
       lowStockThreshold: 4,
       colors: colorOptions.map((c) => c.name),
       gallery: [p.image],
-      description: `${p.name} — Produit authentique ${p.brand} garanti ${p.warrantyMonths} mois, livraison sécurisée dans les 58 wilayas d'Algérie.`,
+      brandOrigin: warranty.origin,
+      warrantyType: warranty.warrantyType,
+      warrantyDuration: warranty.duration,
+      warrantyUnit: warranty.unit,
+      warrantyMonths: warranty.warrantyMonthsCompat,
+      description: `${p.name} — Produit authentique ${p.brand} (${warranty.ruleLabel}), livraison sécurisée dans les 58 wilayas d'Algérie.`,
       updatedAtISO: BASE_TIMESTAMP,
       isDemo: false,
     };
@@ -108,13 +115,19 @@ function buildInitialCategories(): AdminCategory[] {
   }));
 }
 
-function buildInitialBrands(): AdminBrand[] {
+function buildInitialBrands(products: AdminProduct[]): AdminBrand[] {
   return ALL_BRANDS.map((brand) => {
     const featured = BRANDS.find((b) => b.slug === brand.slug);
+    const categorySlugs = Array.from(
+      new Set(products.filter((p) => p.brandSlug === brand.slug).map((p) => p.categorySlug))
+    );
+    const warrantyFields = buildDefaultWarrantyFields(brand.slug);
     return {
       ...brand,
       tagline: featured?.tagline ?? "Électroménager officiel certifié",
-      description: `Distributeur agréé ${brand.displayName} en Algérie : appareils neufs scellés avec garantie constructeur 24 mois.`,
+      description: `Distributeur ${brand.displayName} en Algérie : appareils neufs scellés (${resolveProductWarranty(brand.slug).ruleLabel}).`,
+      ...warrantyFields,
+      categorySlugs,
       active: true,
       featured: Boolean(featured || brand.popular),
       updatedAtISO: BASE_TIMESTAMP,
@@ -177,7 +190,7 @@ function buildDemoOrders(products: AdminProduct[]): AdminOrder[] {
       paymentStatus: "partiel",
       formula: 2,
       customer: {
-        fullName: "Yacine Benali (Démo)",
+        fullName: "Yacine Benali",
         phone: "0550 12 34 56",
         wilaya: "16 - Alger (Stock Central)",
         commune: "Hydra",
@@ -217,7 +230,7 @@ function buildDemoOrders(products: AdminProduct[]): AdminOrder[] {
       formula: 1,
       cashPaymentMethod: "cod",
       customer: {
-        fullName: "Amira Khelifi (Démo)",
+        fullName: "Amira Khelifi",
         phone: "0661 45 78 90",
         wilaya: "31 - Oran",
         commune: "Bir El Djir",
@@ -257,7 +270,7 @@ function buildDemoOrders(products: AdminProduct[]): AdminOrder[] {
       installmentMonths: 3,
       installmentPaidMonths: 1,
       customer: {
-        fullName: "Sofiane Mansouri (Démo)",
+        fullName: "Sofiane Mansouri",
         phone: "0770 89 12 34",
         wilaya: "25 - Constantine",
         commune: "El Khroub",
@@ -296,7 +309,7 @@ function buildDemoOrders(products: AdminProduct[]): AdminOrder[] {
         transactionRef: "BM-DEMO-77109",
       },
       customer: {
-        fullName: "Nabil Bouzid (Démo)",
+        fullName: "Nabil Bouzid",
         phone: "0552 33 44 55",
         wilaya: "23 - Annaba",
         commune: "Annaba Centre",
@@ -329,7 +342,7 @@ function buildDemoOrders(products: AdminProduct[]): AdminOrder[] {
       balanceMethod: "cod_baridimob",
       baridimobRef: "BM-DEMO-65421",
       customer: {
-        fullName: "Lina Haddad (Démo)",
+        fullName: "Lina Haddad",
         phone: "0791 22 66 88",
         wilaya: "19 - Sétif",
         commune: "Sétif",
@@ -377,7 +390,7 @@ function buildDemoCustomers(orders: AdminOrder[]): AdminCustomer[] {
 export function createInitialAdminSnapshot(): AdminDatabaseSnapshot {
   const products = buildInitialProducts();
   const categories = buildInitialCategories();
-  const brands = buildInitialBrands();
+  const brands = buildInitialBrands(products);
   const promotions = buildInitialPromotions(products);
   const orders = buildDemoOrders(products);
   const customers = buildDemoCustomers(orders);

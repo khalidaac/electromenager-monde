@@ -1,3 +1,15 @@
+export interface LocalizedEntityContent {
+  name?: string;
+  title?: string;
+  description?: string;
+  tagline?: string;
+  shortDescription?: string;
+  highlights?: string[];
+  specs?: Record<string, string>;
+}
+
+export type TranslationsMap = Partial<Record<"fr" | "en" | "ar", LocalizedEntityContent>>;
+
 export interface Category {
   id: string;
   slug: string;
@@ -6,6 +18,7 @@ export interface Category {
   productCount: number;
   image: string;
   featured: boolean;
+  translations?: TranslationsMap;
 }
 
 export interface Brand {
@@ -15,6 +28,7 @@ export interface Brand {
   tagline: string;
   productCount: number;
   featured: boolean;
+  translations?: TranslationsMap;
 }
 
 export interface OfficialBrand {
@@ -25,6 +39,7 @@ export interface OfficialBrand {
   popularTitle?: string;
   popular?: boolean;
   officialBadge?: boolean;
+  translations?: TranslationsMap;
   styleVariant:
     | "default"
     | "beko"
@@ -42,6 +57,10 @@ export interface OfficialBrand {
     | "toshiba"
     | "whirlpool";
 }
+
+export type BrandOrigin = "local" | "imported";
+export type WarrantyType = "local_24m" | "imported_24h";
+export type WarrantyDurationUnit = "months" | "hours";
 
 export type ProductBadge = "NOUVEAUTÉ" | "POPULAIRE" | "PROMO" | "MEILLEUR PRIX";
 
@@ -63,9 +82,14 @@ export interface Product {
   reviewCount: number;
   image: string;
   inStock: boolean;
+  brandOrigin?: BrandOrigin;
+  warrantyType?: WarrantyType;
+  warrantyDuration?: number;
+  warrantyUnit?: WarrantyDurationUnit;
   warrantyMonths: number;
   isPromo: boolean;
   highlights: string[];
+  translations?: TranslationsMap;
 }
 
 export type PurchaseFormula = 1 | 2 | 3;

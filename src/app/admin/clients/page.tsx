@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import {
   MapPin,
   MessageCircle,
@@ -16,12 +17,15 @@ import {
 import { AdminShell } from "@/components/admin/AdminShell";
 import { OrderStatusBadge } from "@/components/admin/StatusBadge";
 import { useAdmin } from "@/lib/admin/AdminContext";
+import { useAdminI18n } from "@/lib/admin/AdminI18nContext";
 import type { AdminCustomer, AdminOrder } from "@/lib/admin/types";
+import { normalizeAlgerianPhoneForWhatsApp } from "@/lib/admin/utils";
 import {
-  formatDA,
-  formatDateFR,
-  normalizeAlgerianPhoneForWhatsApp,
-} from "@/lib/admin/utils";
+  formatLocalizedDate,
+  formatLocalizedPriceDA,
+  localizeProduct,
+  localizeWilaya,
+} from "@/lib/i18n/localize";
 import { DEFAULT_WILAYA, WILAYAS_ALGERIE } from "@/data/wilayas";
 
 interface EnrichedCustomer extends AdminCustomer {
@@ -30,7 +34,10 @@ interface EnrichedCustomer extends AdminCustomer {
 }
 
 export default function AdminClientsPage() {
-  const { customers, orders, createCustomer, deleteCustomer } = useAdmin();
+  const { customers, orders, products, createCustomer, deleteCustomer } = useAdmin();
+  const { adminLocale } = useAdminI18n();
+  const t = useTranslations("Admin.clientsPage");
+  const tCommon = useTranslations("Admin.common");
 
   const [search, setSearch] = useState("");
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
@@ -100,8 +107,8 @@ export default function AdminClientsPage() {
 
   return (
     <AdminShell
-      title="Gestion des clients"
-      subtitle="Consultez les fiches clients, coordonnées par wilaya et historique complet des commandes."
+      title={t("title")}
+      subtitle={t("subtitle")}
       actions={
         <button
           type="button"
@@ -109,37 +116,99 @@ export default function AdminClientsPage() {
           className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 cursor-pointer"
         >
           <Plus className="h-4 w-4" />
-          Ajouter un client
+          {t("addCustomer")}
         </button>
       }
     >
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs">
         <div className="relative w-full max-w-md">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Rechercher par nom, téléphone ou wilaya..."
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-xs sm:text-sm text-[#0B1528] focus:border-emerald-600 focus:bg-white focus:outline-none"
+            placeholder={t("searchPlaceholder")}
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 ps-9 pe-3 text-xs sm:text-sm text-[#0B1528] focus:border-emerald-600 focus:bg-white focus:outline-none"
           />
         </div>
         <span className="text-xs font-semibold text-slate-500">
-          {filtered.length} client(s)
+          {t("customersCount", { count: filtered.length })}
         </span>
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+        {/* Vue Cartes Mobile */}
+        <div className="divide-y divide-slate-100 md:hidden">
+          {filtered.map((cust) => {
+            const waUrl = `https://wa.me/${normalizeAlgerianPhoneForWhatsApp(cust.phone)}`;
+            return (
+              <div
+                key={`${cust.id}-mobile`}
+                onClick={() => setSelectedCustomerId(cust.id)}
+                className="flex items-center justify-between gap-3 p-4 hover:bg-slate-50/70 cursor-pointer"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-sm font-extrabold text-[#0B1528]">
+                    {cust.fullName.charAt(0).toUpperCase()}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-bold text-[#0B1528]">
+                      {cust.fullName}
+                    </p>
+                    <p className="text-[11px] font-semibold text-slate-600" dir="ltr">
+                      {cust.phone}
+                    </p>
+                    <p className="truncate text-[11px] text-slate-400">
+                      {localizeWilaya(cust.wilaya, adminLocale)} •{" "}
+                      {t("ordersShort", { count: cust.orders.length })} •{" "}
+                      <strong className="text-emerald-700" dir="ltr">
+                        {formatLocalizedPriceDA(cust.totalSpentDA, adminLocale)}
+                      </strong>
+                    </p>
+                  </div>
+                </div>
+
+                <div
+                  className="flex shrink-0 items-center gap-1"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <a
+                    href={waUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded-lg bg-emerald-500/15 p-2 text-emerald-700 hover:bg-emerald-500/25"
+                    title="WhatsApp"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (window.confirm(t("deleteConfirm", { name: cust.fullName }))) {
+                        deleteCustomer(cust.id);
+                      }
+                    }}
+                    className="rounded-lg border border-rose-200 p-2 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                    title={tCommon("delete")}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="hidden overflow-x-auto md:block">
+          <table className="w-full text-start text-xs">
             <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
               <tr>
-                <th className="px-4 py-3">Client</th>
-                <th className="px-4 py-3">Téléphone</th>
-                <th className="px-4 py-3">Wilaya / Commune</th>
-                <th className="px-4 py-3">Commandes</th>
-                <th className="px-4 py-3">Total dépensé</th>
-                <th className="px-4 py-3 text-right">Actions</th>
+                <th className="px-4 py-3">{t("colClient")}</th>
+                <th className="px-4 py-3">{t("colPhone")}</th>
+                <th className="px-4 py-3">{t("colWilayaCommune")}</th>
+                <th className="px-4 py-3">{t("colOrders")}</th>
+                <th className="px-4 py-3">{t("colTotalSpent")}</th>
+                <th className="px-4 py-3 text-end">{t("colActions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -157,35 +226,34 @@ export default function AdminClientsPage() {
                           {cust.fullName.charAt(0).toUpperCase()}
                         </div>
                         <div>
-                          <div className="font-bold text-[#0B1528] flex items-center gap-1.5">
+                          <div className="font-bold text-[#0B1528]">
                             {cust.fullName}
-                            {cust.isDemo && (
-                              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[9px] font-extrabold text-amber-800">
-                                DÉMO
-                              </span>
-                            )}
                           </div>
                           <div className="text-[11px] text-slate-400">
-                            Inscrit le {formatDateFR(cust.createdAtISO)}
+                            {t("registeredOn", {
+                              date: formatLocalizedDate(cust.createdAtISO, adminLocale),
+                            })}
                           </div>
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3.5 font-semibold text-[#0B1528]">
+                    <td className="px-4 py-3.5 font-semibold text-[#0B1528]" dir="ltr">
                       {cust.phone}
                     </td>
                     <td className="px-4 py-3.5">
-                      <div className="font-semibold text-[#0B1528]">{cust.wilaya}</div>
+                      <div className="font-semibold text-[#0B1528]">
+                        {localizeWilaya(cust.wilaya, adminLocale)}
+                      </div>
                       <div className="text-[11px] text-slate-500">{cust.commune}</div>
                     </td>
                     <td className="px-4 py-3.5 font-bold text-[#0B1528]">
                       {cust.orders.length}
                     </td>
-                    <td className="px-4 py-3.5 font-extrabold text-emerald-700">
-                      {formatDA(cust.totalSpentDA)}
+                    <td className="px-4 py-3.5 font-extrabold text-emerald-700" dir="ltr">
+                      {formatLocalizedPriceDA(cust.totalSpentDA, adminLocale)}
                     </td>
                     <td
-                      className="px-4 py-3.5 text-right whitespace-nowrap"
+                      className="px-4 py-3.5 text-end whitespace-nowrap"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <div className="inline-flex items-center gap-1">
@@ -201,12 +269,12 @@ export default function AdminClientsPage() {
                         <button
                           type="button"
                           onClick={() => {
-                            if (window.confirm(`Supprimer le client « ${cust.fullName} » ?`)) {
+                            if (window.confirm(t("deleteConfirm", { name: cust.fullName }))) {
                               deleteCustomer(cust.id);
                             }
                           }}
                           className="rounded-lg border border-rose-200 p-1.5 text-rose-600 hover:bg-rose-50 cursor-pointer"
-                          title="Supprimer"
+                          title={tCommon("delete")}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -238,6 +306,7 @@ export default function AdminClientsPage() {
               <button
                 type="button"
                 onClick={() => setSelectedCustomerId(null)}
+                aria-label={tCommon("close")}
                 className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 cursor-pointer"
               >
                 <X className="h-5 w-5" />
@@ -246,15 +315,15 @@ export default function AdminClientsPage() {
 
             <div className="flex-1 space-y-5 overflow-y-auto p-6 text-xs">
               <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-2">
-                <div className="flex items-center gap-2 font-bold text-[#0B1528]">
+                <div className="flex items-center gap-2 font-bold text-[#0B1528]" dir="ltr">
                   <Phone className="h-4 w-4 text-emerald-600" />
                   {selectedCustomer.phone}
                 </div>
                 <div className="flex items-start gap-2 text-slate-600">
                   <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                   <span>
-                    {selectedCustomer.wilaya} — {selectedCustomer.commune},{" "}
-                    {selectedCustomer.address}
+                    {localizeWilaya(selectedCustomer.wilaya, adminLocale)} —{" "}
+                    {selectedCustomer.commune}, {selectedCustomer.address}
                   </span>
                 </div>
                 {selectedCustomer.notes && (
@@ -265,11 +334,11 @@ export default function AdminClientsPage() {
               <div>
                 <h3 className="mb-3 flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-slate-500">
                   <ShoppingBag className="h-4 w-4 text-emerald-600" />
-                  Historique des commandes ({selectedCustomer.orders.length})
+                  {t("ordersHistory", { count: selectedCustomer.orders.length })}
                 </h3>
                 <div className="space-y-3">
                   {selectedCustomer.orders.length === 0 ? (
-                    <p className="text-slate-500">Aucune commande associée.</p>
+                    <p className="text-slate-500">{t("noOrders")}</p>
                   ) : (
                     selectedCustomer.orders.map((ord) => (
                       <div
@@ -277,18 +346,31 @@ export default function AdminClientsPage() {
                         className="rounded-2xl border border-slate-200 p-3.5 space-y-2"
                       >
                         <div className="flex items-center justify-between">
-                          <span className="font-extrabold text-[#0B1528]">
+                          <span className="font-extrabold text-[#0B1528]" dir="ltr">
                             {ord.reference}
                           </span>
                           <OrderStatusBadge status={ord.status} />
                         </div>
                         <div className="text-[11px] text-slate-500">
-                          {formatDateFR(ord.createdAtISO)} •{" "}
-                          {ord.items.map((i) => i.product.name).join(", ")}
+                          {formatLocalizedDate(ord.createdAtISO, adminLocale)} •{" "}
+                          {ord.items
+                            .map((i) => {
+                              const match = products.find((p) => p.id === i.product.id);
+                              return localizeProduct(match ?? i.product, adminLocale).name;
+                            })
+                            .join(", ")}
                         </div>
                         <div className="flex items-center justify-between pt-1 font-bold">
-                          <span className="text-slate-600">Total : {formatDA(ord.totalDA)}</span>
-                          <span className="text-emerald-700">Payé : {formatDA(ord.paidDA)}</span>
+                          <span className="text-slate-600">
+                            {t("totalPrefix", {
+                              amount: formatLocalizedPriceDA(ord.totalDA, adminLocale),
+                            })}
+                          </span>
+                          <span className="text-emerald-700">
+                            {t("paidPrefix", {
+                              amount: formatLocalizedPriceDA(ord.paidDA, adminLocale),
+                            })}
+                          </span>
                         </div>
                       </div>
                     ))
@@ -309,10 +391,13 @@ export default function AdminClientsPage() {
           />
           <div className="relative z-10 w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h2 className="text-base font-extrabold text-[#0B1528]">Nouveau client</h2>
+              <h2 className="text-base font-extrabold text-[#0B1528]">
+                {t("newCustomerTitle")}
+              </h2>
               <button
                 type="button"
                 onClick={() => setCreateOpen(false)}
+                aria-label={tCommon("close")}
                 className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 cursor-pointer"
               >
                 <X className="h-5 w-5" />
@@ -321,7 +406,9 @@ export default function AdminClientsPage() {
             <form onSubmit={handleCreate} className="mt-4 space-y-3.5 text-xs">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block font-bold text-[#0B1528]">Nom complet *</label>
+                  <label className="mb-1 block font-bold text-[#0B1528]">
+                    {t("fullNameReq")}
+                  </label>
                   <input
                     type="text"
                     required
@@ -331,9 +418,12 @@ export default function AdminClientsPage() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block font-bold text-[#0B1528]">Téléphone *</label>
+                  <label className="mb-1 block font-bold text-[#0B1528]">
+                    {t("phoneReq")}
+                  </label>
                   <input
                     type="tel"
+                    dir="ltr"
                     required
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
@@ -344,7 +434,9 @@ export default function AdminClientsPage() {
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block font-bold text-[#0B1528]">Wilaya</label>
+                  <label className="mb-1 block font-bold text-[#0B1528]">
+                    {t("wilayaLabel")}
+                  </label>
                   <select
                     value={wilaya}
                     onChange={(e) => setWilaya(e.target.value)}
@@ -352,13 +444,15 @@ export default function AdminClientsPage() {
                   >
                     {WILAYAS_ALGERIE.map((w) => (
                       <option key={w} value={w}>
-                        {w}
+                        {localizeWilaya(w, adminLocale)}
                       </option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block font-bold text-[#0B1528]">Commune</label>
+                  <label className="mb-1 block font-bold text-[#0B1528]">
+                    {t("communeLabel")}
+                  </label>
                   <input
                     type="text"
                     value={commune}
@@ -369,7 +463,9 @@ export default function AdminClientsPage() {
               </div>
 
               <div>
-                <label className="mb-1 block font-bold text-[#0B1528]">Adresse</label>
+                <label className="mb-1 block font-bold text-[#0B1528]">
+                  {t("addressLabel")}
+                </label>
                 <input
                   type="text"
                   value={address}
@@ -379,7 +475,9 @@ export default function AdminClientsPage() {
               </div>
 
               <div>
-                <label className="mb-1 block font-bold text-[#0B1528]">Notes</label>
+                <label className="mb-1 block font-bold text-[#0B1528]">
+                  {t("notesLabel")}
+                </label>
                 <textarea
                   rows={2}
                   value={notes}
@@ -394,14 +492,14 @@ export default function AdminClientsPage() {
                   onClick={() => setCreateOpen(false)}
                   className="rounded-xl border border-slate-200 px-4 py-2 font-bold text-slate-600 cursor-pointer"
                 >
-                  Annuler
+                  {tCommon("cancel")}
                 </button>
                 <button
                   type="submit"
                   className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 font-bold text-white hover:bg-emerald-700 cursor-pointer"
                 >
                   <Save className="h-3.5 w-3.5" />
-                  Enregistrer
+                  {tCommon("save")}
                 </button>
               </div>
             </form>

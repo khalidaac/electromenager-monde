@@ -1,7 +1,10 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import type { CartItem, Product, PurchaseFormula } from "@/types/ecommerce";
+import type { AppLocale } from "@/i18n/routing";
+import { localizeProduct } from "@/lib/i18n/localize";
 
 interface StoreContextValue {
   cart: CartItem[];
@@ -69,6 +72,8 @@ function matchesCartItem(
 }
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
+  const tToast = useTranslations("Toast");
+  const locale = useLocale() as AppLocale;
   const [cart, setCart] = useState<CartItem[]>([]);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [hydrated, setHydrated] = useState(false);
@@ -153,13 +158,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           },
         ];
       });
-      setToastMessage(
-        selectedColor
-          ? `« ${product.name} (${selectedColor}) » ajouté au panier`
-          : `« ${product.name} » ajouté au panier`
-      );
+      const locProduct = localizeProduct(product, locale);
+      const displayName = selectedColor
+        ? `${locProduct.name} (${selectedColor})`
+        : locProduct.name;
+      setToastMessage(tToast("addedToCart", { name: displayName }));
     },
-    []
+    [locale, tToast]
   );
 
   const removeFromCart = useCallback(
@@ -167,8 +172,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setCart((prev) =>
         prev.filter((item) => !matchesCartItem(item, productId, formula, selectedColor))
       );
+      setToastMessage(tToast("removedFromCart"));
     },
-    []
+    [tToast]
   );
 
   const updateQuantity = useCallback(
@@ -249,13 +255,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (productName) {
         setToastMessage(
           exists
-            ? `Retiré des favoris : ${productName}`
-            : `Ajouté aux favoris : ${productName}`
+            ? tToast("removedFromFavorites", { name: productName })
+            : tToast("addedToFavorites", { name: productName })
         );
       }
       return next;
     });
-  }, []);
+  }, [tToast]);
 
   const isFavorite = useCallback(
     (productId: string) => favorites.includes(productId),

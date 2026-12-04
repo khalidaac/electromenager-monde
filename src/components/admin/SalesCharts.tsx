@@ -1,8 +1,10 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import { BarChart3, PieChart } from "lucide-react";
-import { formatDA, FORMULA_META } from "@/lib/admin/utils";
+import { useAdminI18n } from "@/lib/admin/AdminI18nContext";
+import { formatLocalizedPriceDA } from "@/lib/i18n/localize";
 import type { AdminOrder } from "@/lib/admin/types";
 
 interface SalesChartsProps {
@@ -10,8 +12,14 @@ interface SalesChartsProps {
 }
 
 export function SalesCharts({ orders }: SalesChartsProps) {
+  const { adminLocale } = useAdminI18n();
+  const t = useTranslations("Admin.charts");
+  const tBadges = useTranslations("Admin.badges");
   const [period, setPeriod] = useState<"7j" | "30j">("7j");
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+
+  const dateLocale =
+    adminLocale === "ar" ? "ar-DZ" : adminLocale === "en" ? "en-GB" : "fr-FR";
 
   const activeOrders = useMemo(
     () => orders.filter((o) => o.status !== "annulee"),
@@ -31,13 +39,13 @@ export function SalesCharts({ orders }: SalesChartsProps) {
       const dayOrders = activeOrders.filter((o) => o.createdAtISO.startsWith(isoPrefix));
       const revenueDA = dayOrders.reduce((s, o) => s + o.totalDA, 0);
       buckets.push({
-        label: d.toLocaleDateString("fr-FR", { day: "2-digit", month: "short" }),
+        label: d.toLocaleDateString(dateLocale, { day: "2-digit", month: "short" }),
         revenueDA,
         count: dayOrders.length,
       });
     }
     return buckets;
-  }, [activeOrders, period]);
+  }, [activeOrders, period, dateLocale]);
 
   const maxRevenue = useMemo(
     () => Math.max(100000, ...series.map((b) => b.revenueDA)),
@@ -57,14 +65,14 @@ export function SalesCharts({ orders }: SalesChartsProps) {
     const grandTotal = activeOrders.reduce((s, o) => s + o.totalDA, 0) || 1;
     return ([1, 2, 3] as const).map((f) => ({
       formula: f,
-      label: FORMULA_META[f].shortLabel,
+      label: tBadges(f === 1 ? "f1Short" : f === 2 ? "f2Short" : "f3Short"),
       count: counts[f].count,
       totalDA: counts[f].totalDA,
       percent: Math.round((counts[f].totalDA / grandTotal) * 100),
       barColor:
         f === 1 ? "bg-[#0B1528]" : f === 2 ? "bg-emerald-500" : "bg-teal-500",
     }));
-  }, [activeOrders]);
+  }, [activeOrders, tBadges]);
 
   return (
     <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
@@ -77,10 +85,10 @@ export function SalesCharts({ orders }: SalesChartsProps) {
             </div>
             <div>
               <h3 className="text-sm font-extrabold text-[#0B1528]">
-                Évolution des ventes (DA)
+                {t("salesTrendTitle")}
               </h3>
               <p className="text-xs text-slate-500">
-                Volume journalier des commandes confirmées &amp; actives
+                {t("salesTrendSub")}
               </p>
             </div>
           </div>
@@ -95,7 +103,7 @@ export function SalesCharts({ orders }: SalesChartsProps) {
                   : "text-slate-500 hover:text-[#0B1528]"
               }`}
             >
-              7 jours
+              {t("days7")}
             </button>
             <button
               type="button"
@@ -106,7 +114,7 @@ export function SalesCharts({ orders }: SalesChartsProps) {
                   : "text-slate-500 hover:text-[#0B1528]"
               }`}
             >
-              12 derniers jours
+              {t("days12")}
             </button>
           </div>
         </div>
@@ -128,11 +136,11 @@ export function SalesCharts({ orders }: SalesChartsProps) {
                   {isHovered && (
                     <div className="absolute -top-2 z-10 -translate-y-full whitespace-nowrap rounded-xl bg-[#0B1528] px-3 py-1.5 text-[11px] font-semibold text-white shadow-lg">
                       <div>{bucket.label}</div>
-                      <div className="font-extrabold text-emerald-400">
-                        {formatDA(bucket.revenueDA)}
+                      <div className="font-extrabold text-emerald-400" dir="ltr">
+                        {formatLocalizedPriceDA(bucket.revenueDA, adminLocale)}
                       </div>
                       <div className="text-[10px] text-slate-300">
-                        {bucket.count} commande{bucket.count > 1 ? "s" : ""}
+                        {t("ordersCount", { count: bucket.count })}
                       </div>
                     </div>
                   )}
@@ -171,9 +179,9 @@ export function SalesCharts({ orders }: SalesChartsProps) {
             </div>
             <div>
               <h3 className="text-sm font-extrabold text-[#0B1528]">
-                Répartition par formule
+                {t("formulaTitle")}
               </h3>
-              <p className="text-xs text-slate-500">Cash, Avance &amp; Facilité 3 mois</p>
+              <p className="text-xs text-slate-500">{t("formulaSub")}</p>
             </div>
           </div>
 
@@ -183,7 +191,7 @@ export function SalesCharts({ orders }: SalesChartsProps) {
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-bold text-[#0B1528]">{item.label}</span>
                   <span className="font-semibold text-slate-500">
-                    {item.count} cmd • {item.percent}%
+                    {t("cmdShort", { count: item.count })} • {item.percent}%
                   </span>
                 </div>
                 <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
@@ -192,8 +200,8 @@ export function SalesCharts({ orders }: SalesChartsProps) {
                     className={`h-full rounded-full transition-all duration-500 ${item.barColor}`}
                   />
                 </div>
-                <div className="text-right text-[11px] font-bold text-slate-600">
-                  {formatDA(item.totalDA)}
+                <div className="text-end text-[11px] font-bold text-slate-600" dir="ltr">
+                  {formatLocalizedPriceDA(item.totalDA, adminLocale)}
                 </div>
               </div>
             ))}
@@ -201,7 +209,7 @@ export function SalesCharts({ orders }: SalesChartsProps) {
         </div>
 
         <div className="mt-5 rounded-xl border border-slate-200/80 bg-slate-50 p-3 text-xs text-slate-600">
-          Les commandes annulées sont exclues du chiffre d&apos;affaires affiché.
+          {t("cancelledExcluded")}
         </div>
       </div>
     </div>

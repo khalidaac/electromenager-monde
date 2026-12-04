@@ -1,34 +1,35 @@
+"use client";
+
 import React from "react";
+import { useTranslations } from "next-intl";
 import { BadgeCheck, Banknote, ShieldCheck, Truck } from "lucide-react";
 
-const ADVANTAGES = [
-  {
-    icon: ShieldCheck,
-    title: "100% Neuf & Garanti (Algérie)",
-    description:
-      "Tous nos appareils sont neufs, scellés d'origine et couverts par la garantie 24 mois pour les marques officielles disponibles en Algérie (12 mois pour les autres marques).",
-  },
-  {
-    icon: Truck,
-    title: "Livraison Sécurisée 58 Wilayas",
-    description:
-      "Expédition rapide et soignée à domicile ou en point relais partout en Algérie avec suivi de livraison en temps réel.",
-  },
-  {
-    icon: BadgeCheck,
-    title: "Zéro Frais Cachés, Prix Transparents",
-    description:
-      "Le tarif affiché est le prix final TTC. Aucun coût caché au moment de la confirmation ou de la livraison.",
-  },
-  {
-    icon: Banknote,
-    title: "Règlement Facile (COD / Carte)",
-    description:
-      "Payez en espèces à la réception après vérification du produit, par carte CIB / Edahabia ou en plusieurs versements.",
-  },
-];
-
 export function WhyChooseUsSection() {
+  const t = useTranslations("WhyUs");
+
+  const advantages = [
+    {
+      icon: ShieldCheck,
+      title: t("adv1Title"),
+      description: t("adv1Desc"),
+    },
+    {
+      icon: Truck,
+      title: t("adv2Title"),
+      description: t("adv2Desc"),
+    },
+    {
+      icon: BadgeCheck,
+      title: t("adv3Title"),
+      description: t("adv3Desc"),
+    },
+    {
+      icon: Banknote,
+      title: t("adv4Title"),
+      description: t("adv4Desc"),
+    },
+  ];
+
   return (
     <section
       id="engagements"
@@ -37,19 +38,18 @@ export function WhyChooseUsSection() {
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl text-center">
           <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-600">
-            NOS ENGAGEMENTS
+            {t("eyebrow")}
           </span>
           <h2 className="mt-1 text-xl font-extrabold tracking-tight text-[#0B1528] sm:text-2xl">
-            Pourquoi Commander chez Électroménager Monde ?
+            {t("title")}
           </h2>
           <p className="mt-2 text-xs sm:text-sm leading-relaxed text-slate-500">
-            Une expérience d&apos;achat fiable, transparente et adaptée aux besoins des foyers
-            algériens.
+            {t("subtitle")}
           </p>
         </div>
 
         <div className="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {ADVANTAGES.map((adv) => {
+          {advantages.map((adv) => {
             const Icon = adv.icon;
             return (
               <div

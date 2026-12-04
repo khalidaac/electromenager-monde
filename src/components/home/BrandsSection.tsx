@@ -1,13 +1,20 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
+import { useLocale, useTranslations } from "next-intl";
 import { ArrowRight } from "lucide-react";
+import { Link } from "@/i18n/navigation";
+import type { AppLocale } from "@/i18n/routing";
 import { BRANDS } from "@/data/catalog";
 import { useStore } from "@/context/StoreContext";
+import { localizeBrand } from "@/lib/i18n/localize";
 
 export function BrandsSection() {
+  const t = useTranslations("Brands");
+  const locale = useLocale() as AppLocale;
   const { activeBrandFilter, setActiveBrandFilter, setActiveCategoryFilter } = useStore();
+
+  const localizedBrands = BRANDS.map((b) => localizeBrand(b, locale));
 
   const handleSelectBrand = (slug: string) => {
     setActiveCategoryFilter(null);
@@ -18,29 +25,26 @@ export function BrandsSection() {
   return (
     <section id="marques" className="border-y border-slate-200/70 bg-[#F8FAFC] py-9">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        {/* En-tête */}
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-600">
-              MARQUES PARTENAIRES
+              {t("eyebrow")}
             </span>
             <h2 className="mt-0.5 text-xl font-extrabold tracking-tight text-[#0B1528] sm:text-2xl">
-              Explorez par marque
+              {t("title")}
             </h2>
             <p className="mt-1 max-w-2xl text-xs sm:text-sm text-slate-500">
-              Des fabricants reconnus mondialement pour leur fiabilité, leurs innovations et
-              leur durabilité.
+              {t("subtitle")}
             </p>
           </div>
 
           <span className="inline-flex items-center self-start rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-700 sm:self-auto">
-            +12 marques officielles
+            {t("badgeCount")}
           </span>
         </div>
 
-        {/* Grille 6x2 */}
         <div className="mt-6 grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-          {BRANDS.map((brand) => {
+          {localizedBrands.map((brand) => {
             const isSelected = activeBrandFilter === brand.slug;
             return (
               <button
@@ -54,7 +58,10 @@ export function BrandsSection() {
                 }`}
               >
                 <div className="space-y-1">
-                  <span className="block text-sm font-extrabold tracking-tight text-[#0B1528] transition-colors group-hover:text-emerald-700 sm:text-base">
+                  <span
+                    dir="ltr"
+                    className="block text-sm font-extrabold tracking-tight text-[#0B1528] transition-colors group-hover:text-emerald-700 sm:text-base"
+                  >
                     {brand.name}
                   </span>
                   <span className="block text-[10px] font-medium text-slate-500">
@@ -63,22 +70,21 @@ export function BrandsSection() {
                 </div>
 
                 <span className="mt-3 inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600">
-                  <span>{isSelected ? "Sélectionnée" : "Voir les produits"}</span>
-                  <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
+                  <span>{isSelected ? t("selected") : t("viewProducts")}</span>
+                  <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" />
                 </span>
               </button>
             );
           })}
         </div>
 
-        {/* Bouton centré */}
         <div className="mt-7 flex justify-center">
           <Link
             href="/marques"
             className="inline-flex items-center gap-2 rounded-xl border border-emerald-600 bg-white px-5 py-2.5 text-xs font-bold text-emerald-700 transition-all hover:bg-emerald-50 sm:text-sm"
           >
-            <span>Afficher toutes les marques</span>
-            <ArrowRight className="h-4 w-4" />
+            <span>{t("seeAll")}</span>
+            <ArrowRight className="h-4 w-4 rtl:rotate-180" />
           </Link>
         </div>
       </div>

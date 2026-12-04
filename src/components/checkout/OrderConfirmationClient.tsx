@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import { useLocale, useTranslations } from "next-intl";
 import {
   ArrowLeftRight,
   ArrowRight,
@@ -19,46 +19,60 @@ import {
   Phone,
   ShieldCheck,
   ShoppingBag,
+  Truck,
   User,
   Wallet,
 } from "lucide-react";
+import { Link } from "@/i18n/navigation";
+import type { AppLocale } from "@/i18n/routing";
 import { useStore } from "@/context/StoreContext";
-import { formatPriceDA } from "@/data/catalog";
 import { BARIDIMOB_OFFICIAL_ACCOUNT, formatWilayaShort } from "@/data/wilayas";
 import {
   type ConfirmedOrderRecord,
   loadConfirmedOrder,
 } from "@/data/orderConfirmation";
 import {
-  formatEUR,
-  formatPriceEURFromDA,
-  getPaymentMethodLabel,
-} from "@/data/currency";
+  buildConfirmedFallbackView,
+  type TrackedOrderView,
+} from "@/data/orderTracking";
+import { OrderTrackerTimeline } from "@/components/orders/OrderTrackerTimeline";
+import { WarrantyBadge } from "@/components/ui/WarrantyBadge";
+import { convertDAToEUR } from "@/data/currency";
+import {
+  formatLocalizedEUR,
+  formatLocalizedPriceDA,
+  getLocalizedPaymentMethodLabel,
+  localizeProduct,
+  localizeWilaya,
+} from "@/lib/i18n/localize";
 
-function buildWhatsAppOrderUrl(order: ConfirmedOrderRecord): string {
+function buildWhatsAppOrderUrl(order: ConfirmedOrderRecord, locale: AppLocale): string {
   const itemsText = order.items
-    .map(
-      (item) =>
-        `- ${item.product.name}${item.selectedColor ? ` [${item.selectedColor}]` : ""} (x${item.quantity}) : ${formatPriceDA(item.product.priceDA * item.quantity)}`
-    )
+    .map((item) => {
+      const lp = localizeProduct(item.product, locale);
+      return `- ${lp.name}${item.selectedColor ? ` [${item.selectedColor}]` : ""} (x${item.quantity}) : ${formatLocalizedPriceDA(item.product.priceDA * item.quantity, locale)}`;
+    })
     .join("\n");
 
   const eurSuffix =
     order.currency === "EUR"
-      ? ` / ${order.totalEUR !== undefined ? formatEUR(order.totalEUR) : formatPriceEURFromDA(order.totalDA)}`
+      ? ` / ${order.totalEUR !== undefined ? formatLocalizedEUR(order.totalEUR, locale) : formatLocalizedEUR(convertDAToEUR(order.totalDA), locale)}`
       : "";
+
+  const methodLabel = getLocalizedPaymentMethodLabel(
+    order.formula === 1 ? (order.cashPaymentMethod ?? "cod") : (order.advancePaymentMethod ?? "baridimob"),
+    locale
+  );
 
   let message: string;
   if (order.formula === 3) {
     message = [
       `Bonjour Électroménager Monde,`,
-      `Ma commande en Facilité 3 mois est confirmée et je vous contacte pour poursuivre le paiement sur WhatsApp :`,
-      `• Réf. commande : ${order.reference}`,
+      `Ma commande en Facilité 3 mois est confirmée (${order.reference}) :`,
       `• Client : ${order.fullName} (${order.phone})`,
-      `• Ville / Wilaya : ${order.commune}, ${formatWilayaShort(order.wilaya)}`,
-      `• Total du dossier : ${formatPriceDA(order.totalDA)}${eurSuffix} (0% intérêt)`,
+      `• Ville / Wilaya : ${order.commune}, ${formatWilayaShort(localizeWilaya(order.wilaya, locale))}`,
+      `• Total : ${formatLocalizedPriceDA(order.totalDA, locale)}${eurSuffix} (0%)`,
       order.dueDateLabel ? `• Échéance max (90j) : ${order.dueDateLabel}` : "",
-      `Articles réservés :`,
       itemsText,
     ]
       .filter(Boolean)
@@ -66,21 +80,21 @@ function buildWhatsAppOrderUrl(order: ConfirmedOrderRecord): string {
   } else if (order.formula === 2) {
     const advEur =
       order.currency === "EUR"
-        ? ` / ${order.advanceEUR !== undefined ? formatEUR(order.advanceEUR) : formatPriceEURFromDA(order.advanceDA ?? 0)}`
+        ? ` / ${order.advanceEUR !== undefined ? formatLocalizedEUR(order.advanceEUR, locale) : formatLocalizedEUR(convertDAToEUR(order.advanceDA ?? 0), locale)}`
         : "";
     message = [
       `Bonjour Électroménager Monde,`,
-      `Je viens de confirmer ma commande avec Avance n° ${order.reference}.`,
+      `Commande avec Avance n° ${order.reference}.`,
       `• Client : ${order.fullName} (${order.phone})`,
-      `• Avance (${getPaymentMethodLabel(order.advancePaymentMethod ?? "baridimob")}) : ${formatPriceDA(order.advanceDA ?? 0)}${advEur}`,
-      `• Reste à la livraison : ${formatPriceDA(order.restDA ?? 0)}`,
-      `• Total : ${formatPriceDA(order.totalDA)}${eurSuffix}`,
+      `• Avance (${methodLabel}) : ${formatLocalizedPriceDA(order.advanceDA ?? 0, locale)}${advEur}`,
+      `• Reste : ${formatLocalizedPriceDA(order.restDA ?? 0, locale)}`,
+      `• Total : ${formatLocalizedPriceDA(order.totalDA, locale)}${eurSuffix}`,
     ].join("\n");
   } else {
     message = [
       `Bonjour Électroménager Monde,`,
-      `Concernant ma commande Cash n° ${order.reference} (${formatPriceDA(order.totalDA)}${eurSuffix}).`,
-      `• Mode : ${getPaymentMethodLabel(order.cashPaymentMethod ?? "cod")}`,
+      `Commande Cash n° ${order.reference} (${formatLocalizedPriceDA(order.totalDA, locale)}${eurSuffix}).`,
+      `• Mode : ${methodLabel}`,
       `• Client : ${order.fullName} (${order.phone})`,
     ].join("\n");
   }
@@ -93,19 +107,20 @@ function BaridiMobPayerSummary({
 }: {
   payer?: ConfirmedOrderRecord["baridimobPayer"];
 }) {
+  const t = useTranslations("Confirmation");
   if (!payer) return null;
   return (
     <div className="rounded-lg border border-slate-200/80 bg-white p-2.5 text-[11px] text-slate-600 space-y-1">
       <p>
-        Compte émetteur : <strong className="font-mono text-[#0B1528]">{payer.senderRip}</strong>
+        {t("senderAccountLabel")} <strong className="font-mono text-[#0B1528]" dir="ltr">{payer.senderRip}</strong>
       </p>
       <p>
-        Titulaire : <strong className="text-[#0B1528]">{payer.senderAccountName}</strong> (
-        {payer.senderPhone})
+        {t("holderLabel")} <strong className="text-[#0B1528]">{payer.senderAccountName}</strong> (
+        <span dir="ltr">{payer.senderPhone}</span>)
       </p>
       {payer.transactionRef && (
         <p>
-          Réf. opération : <strong className="text-[#0B1528]">{payer.transactionRef}</strong>
+          {t("txOpRefLabel")} <strong className="text-[#0B1528]" dir="ltr">{payer.transactionRef}</strong>
         </p>
       )}
     </div>
@@ -114,13 +129,30 @@ function BaridiMobPayerSummary({
 
 export function OrderConfirmationClient() {
   const { cart } = useStore();
+  const locale = useLocale() as AppLocale;
+  const t = useTranslations("Confirmation");
   const [order, setOrder] = useState<ConfirmedOrderRecord | null>(null);
+  const [liveTrackedOrder, setLiveTrackedOrder] = useState<TrackedOrderView | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [copiedRef, setCopiedRef] = useState(false);
 
   useEffect(() => {
-    setOrder(loadConfirmedOrder());
+    const loaded = loadConfirmedOrder();
+    setOrder(loaded);
     setHydrated(true);
+    if (loaded?.reference) {
+      setLiveTrackedOrder(buildConfirmedFallbackView(loaded));
+      const phoneQuery = loaded.phone ? `&phone=${encodeURIComponent(loaded.phone)}` : "";
+      fetch(`/api/orders/track?ref=${encodeURIComponent(loaded.reference)}${phoneQuery}`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data: { orders?: TrackedOrderView[] } | null) => {
+          const found = data?.orders?.find(
+            (o) => o.reference.toUpperCase() === loaded.reference.toUpperCase()
+          );
+          if (found) setLiveTrackedOrder(found);
+        })
+        .catch(() => {});
+    }
   }, []);
 
   const remainingCartCount = useMemo(
@@ -143,7 +175,7 @@ export function OrderConfirmationClient() {
     return (
       <div className="bg-[#F8FAFC] py-20">
         <div className="mx-auto max-w-6xl px-4 text-center text-sm text-slate-500">
-          Chargement de votre confirmation de commande...
+          {t("loadingConfirmation")}
         </div>
       </div>
     );
@@ -157,25 +189,24 @@ export function OrderConfirmationClient() {
             <ShoppingBag className="h-7 w-7" />
           </div>
           <h1 className="text-xl font-extrabold text-[#0B1528]">
-            Aucune commande récente à afficher
+            {t("noRecentTitle")}
           </h1>
           <p className="text-sm text-slate-500">
-            Finalisez d&apos;abord une commande depuis votre panier pour consulter votre bon de
-            confirmation officiel.
+            {t("noRecentBody")}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <Link
               href="/panier"
               className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-emerald-700"
             >
-              <span>Voir mon panier</span>
-              <ArrowRight className="h-4 w-4" />
+              <span>{t("viewCart")}</span>
+              <ArrowRight className="h-4 w-4 rtl:rotate-180" />
             </Link>
             <Link
               href="/categories"
               className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-[#0B1528] hover:bg-slate-50"
             >
-              <span>Découvrir nos produits</span>
+              <span>{t("discoverProducts")}</span>
             </Link>
           </div>
         </div>
@@ -184,71 +215,75 @@ export function OrderConfirmationClient() {
   }
 
   const totalPieces = order.items.reduce((sum, i) => sum + i.quantity, 0);
-  const wilayaShort = formatWilayaShort(order.wilaya);
-  const whatsAppOrderUrl = buildWhatsAppOrderUrl(order);
+  const wilayaShort = formatWilayaShort(localizeWilaya(order.wilaya, locale));
+  const whatsAppOrderUrl = buildWhatsAppOrderUrl(order, locale);
 
   const isEur = order.currency === "EUR";
+  const formatDA = (amountDA: number) => formatLocalizedPriceDA(amountDA, locale);
+  const formatEURVal = (amountDA: number, explicitEUR?: number) =>
+    explicitEUR !== undefined
+      ? formatLocalizedEUR(explicitEUR, locale)
+      : formatLocalizedEUR(convertDAToEUR(amountDA), locale);
   const formatDisplayAmount = (amountDA: number, explicitEUR?: number) =>
-    isEur
-      ? explicitEUR !== undefined
-        ? `${formatEUR(explicitEUR)} (≈ ${formatPriceDA(amountDA)})`
-        : `${formatPriceEURFromDA(amountDA)} (≈ ${formatPriceDA(amountDA)})`
-      : formatPriceDA(amountDA);
+    isEur ? `${formatEURVal(amountDA, explicitEUR)} (≈ ${formatDA(amountDA)})` : formatDA(amountDA);
 
   const formulaConfig = {
     1: {
-      badge: "FORMULE 1 • COMMANDE CASH",
-      title: `Merci ${order.fullName} ! Votre commande Cash est enregistrée.`,
+      badge: t("f1Badge"),
+      title: t("f1Title", { name: order.fullName }),
       subtitle:
         order.cashPaymentMethod === "baridimob" ||
         order.cashPaymentMethod === "edahabia" ||
         order.cashPaymentMethod === "visa" ||
         order.cashPaymentMethod === "paypal"
-          ? `Votre règlement par ${getPaymentMethodLabel(order.cashPaymentMethod)} va être vérifié par notre service comptabilité pour déclencher l'expédition rapide.`
-          : "Un conseiller vous contactera sous 15 minutes pour confirmer l'horaire de livraison. Vous réglez en espèces à la réception.",
-      articlesStatus: "Stock bloqué — Expédition directe",
-      subtotalLabel: "Sous-total articles (Comptant)",
-      deliveryCardTitle: "Coordonnées et adresse de livraison",
-      deliveryPill: "Livraison programmée",
-      netTitle: isEur
-        ? "MONTANT TOTAL NET À RÉGLER (EUROS €)"
-        : "MONTANT TOTAL NET À RÉGLER (CASH)",
-      netSub: "Livraison gratuite incluse. Aucun frais supplémentaire.",
+          ? t("f1SubPrepaid", { method: getLocalizedPaymentMethodLabel(order.cashPaymentMethod, locale) })
+          : t("f1SubCod"),
+      articlesStatus: t("f1ArticlesStatus"),
+      subtotalLabel: t("f1Subtotal"),
+      deliveryCardTitle: t("f1DeliveryTitle"),
+      deliveryPill: t("f1DeliveryPill"),
+      netTitle: isEur ? t("f1NetTitleEur") : t("f1NetTitleDa"),
+      netSub: t("f1NetSub"),
       netAmount: order.totalDA,
       netAmountEUR: order.totalEUR,
-      paymentCardTitle: "Mode de règlement Cash",
+      paymentCardTitle: t("f1PayCardTitle"),
     },
     2: {
-      badge: "FORMULE 2 • COMMANDE AVEC AVANCE LIBRE",
-      title: `Merci ${order.fullName} ! Votre réservation avec Avance est enregistrée.`,
-      subtitle:
-        `Votre commande est enregistrée. Votre avance (${getPaymentMethodLabel(order.advancePaymentMethod ?? "baridimob")}) va être vérifiée, et vous avez jusqu'à 3 mois${order.dueDateLabel ? ` (${order.dueDateLabel})` : ""} pour finir de payer le reste.`,
-      articlesStatus: "En attente validation de l'avance",
-      subtotalLabel: "Sous-total articles (Avec Avance)",
-      deliveryCardTitle: "Coordonnées et adresse de livraison",
-      deliveryPill: "Solde sous 3 mois max",
-      netTitle: isEur ? "AVANCE INITIALE VERSÉE (EUROS €)" : "AVANCE INITIALE VERSÉE",
-      netSub: `Prix total : ${formatDisplayAmount(order.totalDA, order.totalEUR)} • Reste à solder sous 3 mois : ${formatDisplayAmount(order.restDA ?? 0, order.restEUR)}`,
+      badge: t("f2Badge"),
+      title: t("f2Title", { name: order.fullName }),
+      subtitle: t("f2Sub", {
+        method: getLocalizedPaymentMethodLabel(order.advancePaymentMethod ?? "baridimob", locale),
+        due: order.dueDateLabel ? ` (${order.dueDateLabel})` : "",
+      }),
+      articlesStatus: t("f2ArticlesStatus"),
+      subtotalLabel: t("f2Subtotal"),
+      deliveryCardTitle: t("f1DeliveryTitle"),
+      deliveryPill: t("f2DeliveryPill"),
+      netTitle: isEur ? t("f2NetTitleEur") : t("f2NetTitleDa"),
+      netSub: t("f2NetSub", {
+        total: formatDisplayAmount(order.totalDA, order.totalEUR),
+        rest: formatDisplayAmount(order.restDA ?? 0, order.restEUR),
+      }),
       netAmount: order.advanceDA ?? order.totalDA,
       netAmountEUR: order.advanceEUR,
-      paymentCardTitle: "Suivi Avance & Solde sous 3 mois",
+      paymentCardTitle: t("f2PayCardTitle"),
     },
     3: {
-      badge: "FORMULE 3 • FACILITÉ 3 MOIS",
-      title: `Merci ${order.fullName} ! Votre commande en Facilité est confirmée.`,
-      subtitle:
-        "Votre réservation est bien confirmée. Pour poursuivre le paiement et planifier vos versements libres sur 3 mois, continuez directement sur WhatsApp avec notre équipe.",
-      articlesStatus: "Réservé & Scellé en entrepôt",
-      subtotalLabel: "Prix catalogue réservé (Facilité 3 Mois)",
-      deliveryCardTitle: "Coordonnées client & Réservation",
-      deliveryPill: "Livraison après solde complet",
-      netTitle: "RESTE À SOLDER SOUS 3 MOIS (90 JOURS MAX)",
-      netSub: `0 ${isEur ? "€" : "DA"} payé aujourd'hui • 0% d'intérêt${
-        order.dueDateLabel ? ` • Échéance : ${order.dueDateLabel}` : ""
-      }`,
+      badge: t("f3Badge"),
+      title: t("f3Title", { name: order.fullName }),
+      subtitle: t("f3Sub"),
+      articlesStatus: t("f3ArticlesStatus"),
+      subtotalLabel: t("f3Subtotal"),
+      deliveryCardTitle: t("f3DeliveryTitle"),
+      deliveryPill: t("f3DeliveryPill"),
+      netTitle: t("f3NetTitle"),
+      netSub: t("f3NetSub", {
+        currency: isEur ? "€" : locale === "ar" ? "دج" : locale === "en" ? "DZD" : "DA",
+        due: order.dueDateLabel ? t("f3DueSuffix", { date: order.dueDateLabel }) : "",
+      }),
       netAmount: order.totalDA,
       netAmountEUR: order.totalEUR,
-      paymentCardTitle: "Suite du paiement sur WhatsApp",
+      paymentCardTitle: t("f3PayCardTitle"),
     },
   }[order.formula];
 
@@ -282,9 +317,9 @@ export function OrderConfirmationClient() {
 
           <div className="inline-flex flex-wrap items-center justify-center gap-2.5 rounded-full border border-slate-200 bg-white px-4 py-1.5 shadow-2xs">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              COMMANDE N°
+              {t("orderNumberChip")}
             </span>
-            <span className="font-mono text-xs font-extrabold text-[#0B1528] sm:text-sm">
+            <span className="font-mono text-xs font-extrabold text-[#0B1528] sm:text-sm" dir="ltr">
               {order.reference}
             </span>
             <button
@@ -295,17 +330,24 @@ export function OrderConfirmationClient() {
               {copiedRef ? (
                 <>
                   <Check className="h-3 w-3" />
-                  <span>Copié</span>
+                  <span>{t("copied")}</span>
                 </>
               ) : (
                 <>
                   <Copy className="h-3 w-3" />
-                  <span>Copier</span>
+                  <span>{t("copy")}</span>
                 </>
               )}
             </button>
           </div>
         </div>
+
+        {/* Suivi en direct de la commande */}
+        <OrderTrackerTimeline
+          order={liveTrackedOrder ?? buildConfirmedFallbackView(order)}
+          compact
+          showFullPageLink
+        />
 
         {/* Grille principale 2 colonnes */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
@@ -317,7 +359,7 @@ export function OrderConfirmationClient() {
                 <div className="flex items-center gap-2">
                   <Package className="h-4 w-4 text-emerald-600" />
                   <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#0B1528]">
-                    ARTICLES COMMANDÉS ({totalPieces} PIÈCE{totalPieces > 1 ? "S" : ""})
+                    {t("orderedItemsTitle", { count: totalPieces })}
                   </h2>
                 </div>
                 <span className="text-xs font-bold text-emerald-700">
@@ -326,66 +368,71 @@ export function OrderConfirmationClient() {
               </div>
 
               <div className="space-y-3.5 p-5">
-                {order.items.map((item) => (
-                  <article
-                    key={`${item.product.id}-${item.formula}-${item.selectedColor ?? ""}`}
-                    className="flex flex-col gap-4 rounded-xl border border-slate-100 bg-[#FAFBFD] p-4 sm:flex-row sm:items-center"
-                  >
-                    <div className="h-20 w-24 shrink-0 overflow-hidden rounded-xl border border-slate-100 bg-white">
-                      <img
-                        src={item.product.image}
-                        alt={item.product.name}
-                        className="h-full w-full object-cover"
-                      />
-                    </div>
-
-                    <div className="min-w-0 flex-1 space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                          {item.product.brand}
-                        </span>
-                        <span className="rounded bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
-                          Garantie {item.product.warrantyMonths ?? 12} Mois
-                        </span>
+                {order.items.map((item) => {
+                  const lp = localizeProduct(item.product, locale);
+                  return (
+                    <article
+                      key={`${item.product.id}-${item.formula}-${item.selectedColor ?? ""}`}
+                      className="flex flex-col gap-4 rounded-xl border border-slate-100 bg-[#FAFBFD] p-4 sm:flex-row sm:items-center"
+                    >
+                      <div className="h-20 w-24 shrink-0 overflow-hidden rounded-xl border border-slate-100 bg-white">
+                        <img
+                          src={item.product.image}
+                          alt={lp.name}
+                          className="h-full w-full object-cover"
+                        />
                       </div>
 
-                      <Link
-                        href={`/produits/${item.product.slug}`}
-                        className="block text-sm font-extrabold text-[#0B1528] hover:text-emerald-700 sm:text-base"
-                      >
-                        {item.product.name}
-                      </Link>
-
-                      <p className="font-mono text-[11px] text-slate-400">
-                        Réf. constructeur : {item.product.id.toUpperCase()}
-                        {item.selectedColor ? ` • Couleur : ${item.selectedColor}` : ""}
-                      </p>
-
-                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                        {item.product.highlights.slice(0, 3).map((tag) => (
-                          <span
-                            key={tag}
-                            className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-600"
-                          >
-                            {tag}
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            {item.product.brand}
                           </span>
-                        ))}
-                        <span className="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                          Emballage d&apos;usine scellé
+                          <WarrantyBadge
+                            warrantyInput={item.product}
+                            locale={locale}
+                            variant="rule"
+                          />
+                        </div>
+
+                        <Link
+                          href={`/produits/${item.product.slug}`}
+                          className="block text-sm font-extrabold text-[#0B1528] hover:text-emerald-700 sm:text-base"
+                        >
+                          {lp.name}
+                        </Link>
+
+                        <p className="font-mono text-[11px] text-slate-400" dir="ltr">
+                          {t("factoryRef", { ref: item.product.id.toUpperCase() })}
+                          {item.selectedColor ? t("colorTag", { color: item.selectedColor }) : ""}
+                        </p>
+
+                        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                          {lp.highlights.slice(0, 3).map((tag) => (
+                            <span
+                              key={tag}
+                              className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-600"
+                            >
+                              {tag}
+                            </span>
+                          ))}
+                          <span className="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                            {t("sealedFactory")}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="shrink-0 sm:text-end">
+                        <span className="block text-lg font-black text-[#0B1528]">
+                          {formatDA(item.product.priceDA * item.quantity)}
+                        </span>
+                        <span className="text-[11px] text-slate-400">
+                          {t("qtyUnits", { count: item.quantity })}
                         </span>
                       </div>
-                    </div>
-
-                    <div className="shrink-0 sm:text-right">
-                      <span className="block text-lg font-black text-[#0B1528]">
-                        {formatPriceDA(item.product.priceDA * item.quantity)}
-                      </span>
-                      <span className="text-[11px] text-slate-400">
-                        Quantité : {item.quantity} unité{item.quantity > 1 ? "s" : ""}
-                      </span>
-                    </div>
-                  </article>
-                ))}
+                    </article>
+                  );
+                })}
               </div>
 
               {/* Détail financier spécifique à la formule */}
@@ -394,7 +441,7 @@ export function OrderConfirmationClient() {
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-slate-500">{formulaConfig.subtotalLabel}</span>
                     <span className="font-extrabold text-[#0B1528]">
-                      {formatPriceDA(order.totalDA)}
+                      {formatDA(order.totalDA)}
                     </span>
                   </div>
 
@@ -402,18 +449,23 @@ export function OrderConfirmationClient() {
                     <>
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-slate-500">
-                          Avance BaridiMob ({advancePercent}%) :
+                          {t("advancePaidPct", {
+                            method: getLocalizedPaymentMethodLabel(order.advancePaymentMethod ?? "baridimob", locale),
+                            pct: advancePercent,
+                          })}
                         </span>
                         <span className="font-extrabold text-emerald-700">
-                          {formatPriceDA(order.advanceDA ?? 0)}
+                          {formatDA(order.advanceDA ?? 0)}
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-slate-500">
-                          Reste à solder sous 3 mois{order.dueDateLabel ? ` (jusqu'au ${order.dueDateLabel})` : ""} :
+                          {t("restDue3m", {
+                            due: order.dueDateLabel ? t("dueSuffix", { date: order.dueDateLabel }) : "",
+                          })}
                         </span>
                         <span className="font-extrabold text-[#0B1528]">
-                          {formatPriceDA(order.restDA ?? 0)}
+                          {formatDA(order.restDA ?? 0)}
                         </span>
                       </div>
                     </>
@@ -422,29 +474,29 @@ export function OrderConfirmationClient() {
                   {order.formula === 3 && (
                     <>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-slate-500">Montant exigé aujourd&apos;hui :</span>
-                        <span className="font-extrabold text-emerald-700">0 DA</span>
+                        <span className="text-slate-500">{t("dueTodayLabel")}</span>
+                        <span className="font-extrabold text-emerald-700">{t("zeroDA")}</span>
                       </div>
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-slate-500">
-                          Frais de dossier / Majoration (3 mois) :
+                          {t("fileFeeLabel")}
                         </span>
-                        <span className="font-extrabold text-emerald-700">0 DA (0% intérêt)</span>
+                        <span className="font-extrabold text-emerald-700">{t("zeroInterestDA")}</span>
                       </div>
                     </>
                   )}
 
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-slate-500">
-                      Frais d&apos;expédition &amp; manutention sécurisée (58 Wilayas) :
+                      {t("shippingFeeLabel")}
                     </span>
-                    <span className="font-extrabold text-emerald-700">0 DA (OFFERT)</span>
+                    <span className="font-extrabold text-emerald-700">{t("freeOfferCaps")}</span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-slate-500">
-                      Frais de déballage et test avant remise :
+                      {t("unpackTestFeeLabel")}
                     </span>
-                    <span className="font-extrabold text-emerald-700">INCLUS (GRATUIT)</span>
+                    <span className="font-extrabold text-emerald-700">{t("includedFreeCaps")}</span>
                   </div>
                 </div>
 
@@ -457,28 +509,26 @@ export function OrderConfirmationClient() {
                       {formulaConfig.netSub}
                     </span>
                   </div>
-                  <div className="sm:text-right shrink-0">
+                  <div className="sm:text-end shrink-0">
                     <span className="block text-2xl font-black tracking-tight text-emerald-700 sm:text-3xl">
                       {isEur
-                        ? formulaConfig.netAmountEUR !== undefined
-                          ? formatEUR(formulaConfig.netAmountEUR)
-                          : formatPriceEURFromDA(formulaConfig.netAmount)
-                        : formatPriceDA(formulaConfig.netAmount)}
+                        ? formatEURVal(formulaConfig.netAmount, formulaConfig.netAmountEUR)
+                        : formatDA(formulaConfig.netAmount)}
                     </span>
                     {isEur && (
                       <span className="block text-xs font-bold text-slate-600">
-                        ≈ {formatPriceDA(formulaConfig.netAmount)}
+                        ≈ {formatDA(formulaConfig.netAmount)}
                       </span>
                     )}
                     <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-400">
-                      TTC • FACTURE AVEC GARANTIE TAMPONNÉE INCLUSE
+                      {t("ttcWarrantyCaps")}
                     </span>
                   </div>
                 </div>
               </div>
             </section>
 
-            {/* Carte 2 : Coordonnées & Livraison (adaptée si Facilité 3 mois) */}
+            {/* Carte 2 : Coordonnées & Livraison */}
             <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -495,7 +545,7 @@ export function OrderConfirmationClient() {
               <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                 <div className="rounded-xl border border-slate-200/70 bg-slate-50/80 p-4 space-y-1.5">
                   <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    DESTINATAIRE
+                    {t("recipient")}
                   </span>
                   <p className="flex items-center gap-1.5 text-sm font-extrabold text-[#0B1528]">
                     <User className="h-3.5 w-3.5 text-slate-400 shrink-0" />
@@ -503,16 +553,16 @@ export function OrderConfirmationClient() {
                   </p>
                   <p className="flex flex-wrap items-center gap-2 text-xs font-bold text-[#0B1528]">
                     <Phone className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                    <span>{order.phone}</span>
+                    <span dir="ltr">{order.phone}</span>
                     <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
-                      Joignable
+                      {t("reachable")}
                     </span>
                   </p>
                 </div>
 
                 <div className="rounded-xl border border-slate-200/70 bg-slate-50/80 p-4 space-y-1.5">
                   <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    DESTINATION 58 WILAYAS
+                    {t("destination58")}
                   </span>
                   <p className="flex items-center gap-1.5 text-sm font-extrabold text-[#0B1528]">
                     <MapPin className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
@@ -523,7 +573,7 @@ export function OrderConfirmationClient() {
                   <p className="text-xs text-slate-600">{order.address}</p>
                   {order.instructions && (
                     <p className="text-[11px] italic text-slate-500">
-                      Note : {order.instructions}
+                      {t("notePrefix", { note: order.instructions })}
                     </p>
                   )}
                 </div>
@@ -534,13 +584,10 @@ export function OrderConfirmationClient() {
                   <Lock className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                   <div>
                     <p className="font-extrabold text-[#0B1528]">
-                      Conservation scellée en entrepôt &amp; suivi WhatsApp
+                      {t("warehouseTitleF3")}
                     </p>
                     <p className="mt-0.5 text-slate-600">
-                      Vos appareils sont mis de côté sous emballage d&apos;origine scellé. Chaque
-                      versement (BaridiMob ou en magasin) est suivi et validé par message WhatsApp
-                      avec reçu officiel jusqu&apos;au solde complet qui déclenche la livraison ou
-                      le retrait.
+                      {t("warehouseDescF3")}
                     </p>
                   </div>
                 </div>
@@ -549,12 +596,10 @@ export function OrderConfirmationClient() {
                   <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                   <div>
                     <p className="font-extrabold text-[#0B1528]">
-                      Protocole de déballage obligatoire avant signature
+                      {t("unpackProtocolTitle")}
                     </p>
                     <p className="mt-0.5 text-slate-600">
-                      Nos livreurs ont pour consigne de déballer complètement vos appareils, de les
-                      mettre à nu avec le bon de garantie du représentant chargé de vérifier la
-                      conformité des scellés avant que vous ne remettiez le moindre dinar.
+                      {t("unpackProtocolDesc")}
                     </p>
                   </div>
                 </div>
@@ -571,7 +616,7 @@ export function OrderConfirmationClient() {
                 <h2>{formulaConfig.paymentCardTitle}</h2>
               </div>
 
-              {/* FORMULE 1 : CASH */}
+              {/* FORMULE 1 : CASH COD */}
               {order.formula === 1 &&
                 (!order.cashPaymentMethod || order.cashPaymentMethod === "cod") && (
                 <>
@@ -582,32 +627,27 @@ export function OrderConfirmationClient() {
                           <Banknote className="h-4 w-4" />
                         </span>
                         <span className="text-xs font-extrabold text-[#0B1528]">
-                          Espèces à la livraison
+                          {t("codTitle")}
                         </span>
                       </div>
                       <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                     </div>
                     <p className="text-[11px] leading-relaxed text-slate-600">
-                      Vous réglez votre commande d&apos;un montant de{" "}
-                      <strong className="text-[#0B1528]">{formatPriceDA(order.totalDA)}</strong>{" "}
-                      directement en espèces au livreur après déballage et vérification complète
-                      des appareils à domicile.
+                      {t("codDesc", { amount: formatDA(order.totalDA) })}
                     </p>
                     <p className="flex items-center gap-1.5 rounded-lg border border-emerald-200/80 bg-white px-3 py-2 text-[11px] font-semibold text-emerald-700">
                       <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                      <span>Zéro avance payée. 100% du paiement à réception.</span>
+                      <span>{t("codZeroAdvance")}</span>
                     </p>
                   </div>
 
                   <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 space-y-2">
                     <div className="flex items-center gap-2 text-xs font-extrabold text-[#0B1528]">
                       <ArrowLeftRight className="h-3.5 w-3.5 text-slate-500" />
-                      <span>Option alternative : BaridiMob</span>
+                      <span>{t("altBaridiTitle")}</span>
                     </div>
                     <p className="text-[11px] leading-relaxed text-slate-500">
-                      Si vous préférez régler par virement électronique lors de la réception à
-                      domicile, le livreur vous communiquera le RIP officiel BaridiMob pour
-                      effectuer l&apos;opération devant lui.
+                      {t("altBaridiDesc")}
                     </p>
                   </div>
                 </>
@@ -624,59 +664,58 @@ export function OrderConfirmationClient() {
                           <Landmark className="h-4 w-4" />
                         </span>
                         <span className="text-xs font-extrabold text-[#0B1528]">
-                          {getPaymentMethodLabel(order.cashPaymentMethod)}
+                          {getLocalizedPaymentMethodLabel(order.cashPaymentMethod, locale)}
                         </span>
                       </div>
                       <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                     </div>
                     <p className="text-[11px] leading-relaxed text-slate-600">
-                      Commande Cash de{" "}
-                      <strong className="text-[#0B1528]">
-                        {formatDisplayAmount(order.totalDA, order.totalEUR)}
-                      </strong>
+                      {t("cashOrderPrefix", {
+                        amount: formatDisplayAmount(order.totalDA, order.totalEUR),
+                      })}
                       {order.cashPaymentMethod === "baridimob" && (
                         <>
                           {" "}
-                          au RIP{" "}
-                          <strong className="font-mono">{BARIDIMOB_OFFICIAL_ACCOUNT.rip}</strong>
+                          {t("atRip")}{" "}
+                          <strong className="font-mono" dir="ltr">{BARIDIMOB_OFFICIAL_ACCOUNT.rip}</strong>
                         </>
                       )}
                       .
                     </p>
                     <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-800">
-                      Statut : En attente de validation comptable
+                      {t("pendingAccounting")}
                     </p>
                     <BaridiMobPayerSummary payer={order.baridimobPayer} />
                     {order.edahabiaPayer && (
                       <div className="rounded-lg border border-slate-200/80 bg-white p-2.5 text-[11px] text-slate-600 space-y-1">
                         <p>
-                          Carte Edahabia :{" "}
-                          <strong className="font-mono text-[#0B1528]">
+                          {t("edahabiaCardLabel")}{" "}
+                          <strong className="font-mono text-[#0B1528]" dir="ltr">
                             •••• {order.edahabiaPayer.cardLast4}
                           </strong>
                         </p>
                         <p>
-                          Titulaire :{" "}
+                          {t("holderLabel")}{" "}
                           <strong className="text-[#0B1528]">
                             {order.edahabiaPayer.holderName}
                           </strong>{" "}
-                          ({order.edahabiaPayer.phone})
+                          (<span dir="ltr">{order.edahabiaPayer.phone}</span>)
                         </p>
                       </div>
                     )}
                     {order.internationalPayer && (
                       <div className="rounded-lg border border-sky-200 bg-white p-2.5 text-[11px] text-slate-600 space-y-1">
                         <p>
-                          Titulaire :{" "}
+                          {t("holderLabel")}{" "}
                           <strong className="text-[#0B1528]">
                             {order.internationalPayer.holderName}
                           </strong>
                         </p>
-                        <p>Email : {order.internationalPayer.email}</p>
+                        <p>{t("emailLabel")} <span dir="ltr">{order.internationalPayer.email}</span></p>
                         {order.internationalPayer.cardLast4 && (
                           <p>
-                            Carte Visa :{" "}
-                            <strong className="font-mono">
+                            {t("visaCardLabel")}{" "}
+                            <strong className="font-mono" dir="ltr">
                               •••• {order.internationalPayer.cardLast4}
                             </strong>
                           </p>
@@ -685,7 +724,7 @@ export function OrderConfirmationClient() {
                     )}
                     {order.receiptFileName && (
                       <p className="text-[11px] font-semibold text-emerald-700">
-                        Reçu joint : {order.receiptFileName}
+                        {t("receiptAttached", { file: order.receiptFileName })}
                       </p>
                     )}
                   </div>
@@ -698,7 +737,7 @@ export function OrderConfirmationClient() {
                       className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
                     >
                       <MessageCircle className="h-4 w-4" />
-                      <span>Envoyer le reçu sur WhatsApp</span>
+                      <span>{t("sendReceiptWa")}</span>
                     </a>
                   )}
                 </>
@@ -714,7 +753,10 @@ export function OrderConfirmationClient() {
                           <Landmark className="h-4 w-4" />
                         </span>
                         <span className="text-xs font-extrabold text-[#0B1528]">
-                          Avance {getPaymentMethodLabel(order.advancePaymentMethod ?? "baridimob")} ({advancePercent}%)
+                          {t("advanceHeader", {
+                            method: getLocalizedPaymentMethodLabel(order.advancePaymentMethod ?? "baridimob", locale),
+                            pct: advancePercent,
+                          })}
                         </span>
                       </div>
                       <span className="text-xs font-black text-emerald-700">
@@ -723,33 +765,33 @@ export function OrderConfirmationClient() {
                     </div>
 
                     <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-800">
-                      Statut : En attente de validation de l&apos;avance
+                      {t("pendingAdvanceVal")}
                     </p>
                     <BaridiMobPayerSummary payer={order.baridimobPayer} />
                     {order.edahabiaPayer && (
                       <div className="rounded-lg border border-slate-200/80 bg-white p-2.5 text-[11px] text-slate-600 space-y-1">
                         <p>
-                          Carte Edahabia : <strong>•••• {order.edahabiaPayer.cardLast4}</strong>
+                          {t("edahabiaCardLabel")} <strong dir="ltr">•••• {order.edahabiaPayer.cardLast4}</strong>
                         </p>
                         <p>
-                          Titulaire : <strong>{order.edahabiaPayer.holderName}</strong>
+                          {t("holderLabel")} <strong>{order.edahabiaPayer.holderName}</strong>
                         </p>
                       </div>
                     )}
                     {order.internationalPayer && (
                       <div className="rounded-lg border border-sky-200 bg-white p-2.5 text-[11px] text-slate-600 space-y-1">
                         <p>
-                          Paiement : <strong>{getPaymentMethodLabel(order.internationalPayer.method)}</strong>
+                          {t("paymentLabel")} <strong>{getLocalizedPaymentMethodLabel(order.internationalPayer.method, locale)}</strong>
                         </p>
                         <p>
-                          Titulaire : <strong>{order.internationalPayer.holderName}</strong> ({order.internationalPayer.email})
+                          {t("holderLabel")} <strong>{order.internationalPayer.holderName}</strong> (<span dir="ltr">{order.internationalPayer.email}</span>)
                         </p>
                       </div>
                     )}
 
                     {order.receiptFileName ? (
                       <p className="text-[11px] font-semibold text-emerald-700">
-                        Justificatif joint : {order.receiptFileName}
+                        {t("proofAttached", { file: order.receiptFileName })}
                       </p>
                     ) : (
                       <a
@@ -759,13 +801,13 @@ export function OrderConfirmationClient() {
                         className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-[11px] font-bold text-white hover:bg-emerald-700"
                       >
                         <MessageCircle className="h-3.5 w-3.5" />
-                        <span>Envoyer le reçu d&apos;avance sur WhatsApp</span>
+                        <span>{t("sendAdvanceReceiptWa")}</span>
                       </a>
                     )}
 
                     {order.baridimobRef && (
                       <p className="text-[11px] text-slate-600">
-                        Réf. BaridiMob : <strong>{order.baridimobRef}</strong>
+                        {t("baridiRefLabel")} <strong dir="ltr">{order.baridimobRef}</strong>
                       </p>
                     )}
                   </div>
@@ -773,26 +815,18 @@ export function OrderConfirmationClient() {
                   <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-extrabold text-[#0B1528]">
-                        Reste à payer à la livraison
+                        {t("restAtDelivery")}
                       </span>
                       <span className="text-xs font-black text-[#0B1528]">
-                        {formatPriceDA(order.restDA ?? 0)}
+                        {formatDA(order.restDA ?? 0)}
                       </span>
                     </div>
                     <p className="text-[11px] leading-relaxed text-slate-500">
-                      Modalité choisie :{" "}
+                      {t("chosenModalPrefix")}{" "}
                       <strong className="text-[#0B1528]">
-                        {order.balanceMethod === "cod_baridimob"
-                          ? "Virement BaridiMob devant le livreur"
-                          : order.balanceMethod === "cod_edahabia"
-                            ? "Carte Edahabia devant le livreur"
-                            : order.balanceMethod === "cod_visa"
-                              ? "Carte Visa (Étranger • EUR)"
-                              : order.balanceMethod === "cod_paypal"
-                                ? "PayPal International (Étranger • EUR)"
-                                : "Espèces main à main au livreur"}
+                        {getLocalizedPaymentMethodLabel(order.balanceMethod ?? "cod_cash", locale)}
                       </strong>{" "}
-                      après déballage et test complet.
+                      {t("afterUnpack")}
                     </p>
                   </div>
                 </>
@@ -808,33 +842,33 @@ export function OrderConfirmationClient() {
                           <Calendar className="h-4 w-4" />
                         </span>
                         <span className="text-xs font-extrabold text-[#0B1528]">
-                          Facilité 3 Mois • WhatsApp
+                          {t("faciliteWaTitle")}
                         </span>
                       </div>
                       <span className="rounded bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
-                        0% intérêt
+                        {t("zeroInterestTag")}
                       </span>
                     </div>
 
                     <p className="text-[11px] leading-relaxed text-slate-700">
-                      Votre demande est confirmée ({formatPriceDA(order.totalDA)} sur 90 jours
-                      {order.dueDateLabel ? ` jusqu'au ${order.dueDateLabel}` : ""}).{" "}
-                      <strong>Toute la suite du paiement se déroule sur WhatsApp</strong> :
-                      premier versement libre, reçus et planification de livraison.
+                      {t("faciliteWaSummary", {
+                        amount: formatDA(order.totalDA),
+                        due: order.dueDateLabel ? t("dueSuffix", { date: order.dueDateLabel }) : "",
+                      })}
                     </p>
 
                     <ol className="space-y-1.5 text-[11px] text-slate-600">
                       <li className="flex items-start gap-1.5">
                         <span className="font-extrabold text-emerald-700">1.</span>
-                        <span>Ouvrez la conversation WhatsApp avec votre n° pré-rempli.</span>
+                        <span>{t("facWaStep1")}</span>
                       </li>
                       <li className="flex items-start gap-1.5">
                         <span className="font-extrabold text-emerald-700">2.</span>
-                        <span>Effectuez vos versements libres selon votre rythme (BaridiMob ou en magasin).</span>
+                        <span>{t("facWaStep2")}</span>
                       </li>
                       <li className="flex items-start gap-1.5">
                         <span className="font-extrabold text-emerald-700">3.</span>
-                        <span>Dès le solde complété, retrait en magasin ou livraison à domicile.</span>
+                        <span>{t("facWaStep3")}</span>
                       </li>
                     </ol>
 
@@ -845,8 +879,8 @@ export function OrderConfirmationClient() {
                       className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-xs font-extrabold text-white shadow-xs hover:bg-emerald-700 transition-colors"
                     >
                       <MessageCircle className="h-4 w-4" />
-                      <span>Poursuivre le paiement sur WhatsApp</span>
-                      <ArrowRight className="h-4 w-4" />
+                      <span>{t("facWaCta")}</span>
+                      <ArrowRight className="h-4 w-4 rtl:rotate-180" />
                     </a>
                   </div>
                 </>
@@ -854,7 +888,7 @@ export function OrderConfirmationClient() {
 
               <p className="flex items-center justify-center gap-1.5 text-center text-[10px] text-slate-400">
                 <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                <span>Transactions 100% sécurisées sans intermédiaire bancaire</span>
+                <span>{t("secureTransactions")}</span>
               </p>
             </div>
 
@@ -863,17 +897,17 @@ export function OrderConfirmationClient() {
               <div className="space-y-1.5">
                 <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-300">
                   <Headphones className="h-3.5 w-3.5" />
-                  <span>ASSISTANCE DIRECTE</span>
+                  <span>{t("directAssistance")}</span>
                 </div>
                 <h3 className="text-lg font-extrabold text-white">
                   {order.formula === 3
-                    ? "Finaliser la suite sur WhatsApp"
-                    : "Besoin d'ajuster l'horaire ?"}
+                    ? t("assistTitleF3")
+                    : t("assistTitleDefault")}
                 </h3>
                 <p className="text-xs leading-relaxed text-slate-200">
                   {order.formula === 3
-                    ? "Notre conseiller Facilité 3 Mois vous répond immédiatement sur WhatsApp pour ouvrir votre suivi de versements."
-                    : "Une question sur la livraison ou un changement d'adresse ? Les équipes d'Électroménager Monde sont joignables sans attente."}
+                    ? t("assistDescF3")
+                    : t("assistDescDefault")}
                 </p>
               </div>
 
@@ -884,10 +918,10 @@ export function OrderConfirmationClient() {
                 >
                   <span className="flex items-center gap-2">
                     <Phone className="h-3.5 w-3.5 text-emerald-300" />
-                    <span>{BARIDIMOB_OFFICIAL_ACCOUNT.whatsappDisplay}</span>
+                    <span dir="ltr">{BARIDIMOB_OFFICIAL_ACCOUNT.whatsappDisplay}</span>
                   </span>
                   <span className="text-[10px] font-semibold text-emerald-300">
-                    Appel Direct
+                    {t("directCall")}
                   </span>
                 </a>
 
@@ -901,11 +935,11 @@ export function OrderConfirmationClient() {
                     <MessageCircle className="h-4 w-4" />
                     <span>
                       {order.formula === 3
-                        ? "Continuer mon paiement sur WhatsApp"
-                        : "Assistance WhatsApp"}
+                        ? t("continueWa")
+                        : t("assistWa")}
                     </span>
                   </span>
-                  <ArrowRight className="h-4 w-4" />
+                  <ArrowRight className="h-4 w-4 rtl:rotate-180" />
                 </a>
               </div>
             </div>
@@ -919,22 +953,29 @@ export function OrderConfirmationClient() {
               href="/panier"
               className="inline-flex items-center gap-2 rounded-xl bg-[#0B1528] px-5 py-3 text-xs font-bold text-white hover:bg-slate-800"
             >
-              <span>Finaliser mes autres articles ({remainingCartCount})</span>
-              <ArrowRight className="h-4 w-4" />
+              <span>{t("finalizeOther", { count: remainingCartCount })}</span>
+              <ArrowRight className="h-4 w-4 rtl:rotate-180" />
             </Link>
           )}
+          <Link
+            href={`/suivi-commande?ref=${encodeURIComponent(order.reference)}`}
+            className="inline-flex items-center gap-2 rounded-xl border border-emerald-600 bg-white px-5 py-3 text-xs font-bold text-emerald-700 hover:bg-emerald-50"
+          >
+            <Truck className="h-4 w-4" />
+            <span>{t("trackOrderShort")}</span>
+          </Link>
           <Link
             href="/categories"
             className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-xs font-bold text-white hover:bg-emerald-700"
           >
-            <span>Continuer mes achats</span>
-            <ArrowRight className="h-4 w-4" />
+            <span>{t("continueShopping")}</span>
+            <ArrowRight className="h-4 w-4 rtl:rotate-180" />
           </Link>
           <Link
             href="/"
             className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-xs font-bold text-[#0B1528] hover:bg-slate-50"
           >
-            <span>Retour à l&apos;accueil</span>
+            <span>{t("backHomeCta")}</span>
           </Link>
         </div>
       </div>

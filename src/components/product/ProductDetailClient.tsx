@@ -1,13 +1,14 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
+import { useLocale, useTranslations } from "next-intl";
 import {
   ArrowRight,
   Banknote,
   Box,
   Check,
   CheckCircle2,
+  Clock,
   Cpu,
   Layers,
   MessageCircle,
@@ -22,16 +23,19 @@ import {
   Star,
   ThermometerSun,
   Truck,
-  Wrench,
   Zap,
 } from "lucide-react";
+import { Link } from "@/i18n/navigation";
+import type { AppLocale } from "@/i18n/routing";
 import {
-  formatSpacedDA,
   getProductColorOptions,
   type ProductDetailData,
   type ProductSpecCard,
 } from "@/data/productDetails";
+import { formatLocalizedPriceDA, localizeProduct } from "@/lib/i18n/localize";
 import { useStore } from "@/context/StoreContext";
+import { WarrantyBadge } from "@/components/ui/WarrantyBadge";
+import { resolveProductWarranty } from "@/data/warranty";
 
 function SpecIcon({ iconKey }: { iconKey: ProductSpecCard["iconKey"] }) {
   switch (iconKey) {
@@ -51,8 +55,13 @@ function SpecIcon({ iconKey }: { iconKey: ProductSpecCard["iconKey"] }) {
 }
 
 export function ProductDetailClient({ data }: { data: ProductDetailData }) {
+  const t = useTranslations("ProductDetail");
+  const tCommon = useTranslations("Common");
+  const tCart = useTranslations("Cart");
+  const locale = useLocale() as AppLocale;
   const { addToCart } = useStore();
 
+  const localizedStoreProduct = localizeProduct(data.storeProduct, locale);
   const colorOptions = getProductColorOptions(data.categorySlug, data.name);
 
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
@@ -68,21 +77,23 @@ export function ProductDetailClient({ data }: { data: ProductDetailData }) {
 
   const handleShare = () => {
     if (typeof navigator !== "undefined" && navigator.clipboard) {
-      navigator.clipboard.writeText(window.location.href).catch(() => { });
+      navigator.clipboard.writeText(window.location.href).catch(() => {});
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2000);
     }
   };
 
+  const totalPriceLabel = formatLocalizedPriceDA(data.cashPriceDA * quantity, locale);
+  const warrantyInfo = resolveProductWarranty(data.storeProduct, locale);
   const primaryCtaLabel =
     selectedFormula === 1
-      ? `Ajouter au panier — Achat Cash (${formatSpacedDA(data.cashPriceDA * quantity)} DA)`
+      ? `${t("buyNowCash")} (${totalPriceLabel})`
       : selectedFormula === 2
-        ? `Ajouter au panier — Avec Avance libre (${formatSpacedDA(data.cashPriceDA * quantity)} DA)`
-        : `Ajouter au panier — Facilité 3 mois (${formatSpacedDA(data.cashPriceDA * quantity)} DA)`;
+        ? `${t("buyAdvance")} (${totalPriceLabel})`
+        : `${t("buyFacilite")} (${totalPriceLabel})`;
 
   return (
-    <div className="bg-[#F8FAFC]">
+    <div className="bg-[#F8FAFC] pb-20 lg:pb-0">
       {/* 1. Section principale Produit (2 colonnes) */}
       <section className="mx-auto max-w-6xl px-4 pt-5 pb-8 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
@@ -95,9 +106,12 @@ export function ProductDetailClient({ data }: { data: ProductDetailData }) {
                   <span className="rounded-md bg-emerald-600 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white">
                     {data.deliveryBadge}
                   </span>
-                  <span className="rounded-md bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-700">
-                    {data.warrantyBadge}
-                  </span>
+                  <WarrantyBadge
+                    warrantyInput={data.storeProduct}
+                    locale={locale}
+                    variant="badge"
+                    className="px-2.5 py-1 text-[10px]"
+                  />
                   <span className="rounded-md bg-blue-50 px-2.5 py-1 text-[10px] font-semibold text-blue-700 border border-blue-100">
                     {data.techBadge}
                   </span>
@@ -129,7 +143,7 @@ export function ProductDetailClient({ data }: { data: ProductDetailData }) {
                 <span>
                   {copiedLink ? "Lien copié dans le presse-papiers !" : activeImage.label}
                 </span>
-                <span className="inline-flex items-center gap-1">
+                <span className="hidden items-center gap-1 sm:inline-flex">
                   <Search className="h-3 w-3" />
                   Survoler pour zoomer
                 </span>
@@ -188,42 +202,42 @@ export function ProductDetailClient({ data }: { data: ProductDetailData }) {
                   ))}
                 </div>
                 <span className="font-bold text-[#0B1528]">{data.rating}/5</span>
-                <span className="text-slate-400">({data.reviewCount} avis vérifiés)</span>
+                <span className="text-slate-400">
+                  ({t("reviewsLabel", { count: data.reviewCount })})
+                </span>
               </div>
             </div>
 
-            {/* Titre & Réf */}
             <div>
               <h1 className="text-xl font-extrabold leading-tight tracking-tight text-[#0B1528] sm:text-2xl">
-                {data.name}
+                {localizedStoreProduct.name}
               </h1>
-              <p className="mt-1 text-[11px] font-medium text-slate-400">{data.reference}</p>
+              <p dir="ltr" className="mt-1 text-[11px] font-medium text-slate-400">
+                {data.reference}
+              </p>
             </div>
 
-            {/* Prix Normal Public */}
             <div className="flex flex-col gap-2.5 rounded-xl border border-slate-200/90 bg-white p-3.5 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  PRIX NORMAL PUBLIC
+                  {tCart("total")}
                 </span>
                 <div className="mt-0.5 flex items-baseline gap-1.5">
-                  <span className="text-2xl font-black tracking-tight text-[#0B1528]">
-                    {formatSpacedDA(data.cashPriceDA)}
+                  <span className="ltr-keep text-2xl font-black tracking-tight text-[#0B1528]">
+                    {formatLocalizedPriceDA(data.cashPriceDA, locale)}
                   </span>
-                  <span className="text-sm font-extrabold text-emerald-600">DA</span>
                 </div>
               </div>
               <div className="flex items-center gap-2 rounded-xl border border-slate-200/80 bg-slate-50 px-3 py-1.5 text-[11px] text-slate-600">
                 <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />
-                <span>Prix net sans majoration • Garantie et TVA incluses</span>
+                <span>{t("stockAvailable")}</span>
               </div>
             </div>
 
-            {/* Sélecteur de couleur */}
             <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-extrabold text-[#0B1528]">
-                  Couleur souhaitée :
+                  {t("selectColor")} :
                 </span>
                 <span className="rounded-md bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
                   {selectedColor}
@@ -296,9 +310,9 @@ export function ProductDetailClient({ data }: { data: ProductDetailData }) {
                         </span>
                       </div>
                     </div>
-                    <div className="text-right shrink-0">
-                      <span className="block text-sm font-extrabold text-[#0B1528]">
-                        {formatSpacedDA(data.cashPriceDA)} DA
+                    <div className="text-end shrink-0">
+                      <span className="block text-sm font-extrabold text-[#0B1528]" dir="ltr">
+                        {formatLocalizedPriceDA(data.cashPriceDA, locale)}
                       </span>
                       <span className="block text-[10px] text-slate-400">Au comptant</span>
                     </div>
@@ -358,9 +372,9 @@ export function ProductDetailClient({ data }: { data: ProductDetailData }) {
                         </span>
                       </div>
                     </div>
-                    <div className="text-right shrink-0">
-                      <span className="block text-sm font-extrabold text-[#0B1528]">
-                        {formatSpacedDA(data.cashPriceDA)} DA
+                    <div className="text-end shrink-0">
+                      <span className="block text-sm font-extrabold text-[#0B1528]" dir="ltr">
+                        {formatLocalizedPriceDA(data.cashPriceDA, locale)}
                       </span>
                       <span className="block text-[10px] text-slate-400">
                         Prix total garanti
@@ -374,7 +388,7 @@ export function ProductDetailClient({ data }: { data: ProductDetailData }) {
                     en <strong>3 mois maximum</strong> (0% de majoration).
                   </p>
 
-                  <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-slate-50 border border-slate-100 p-3 text-xs">
+                  <div className="mt-3 grid grid-cols-1 gap-2 rounded-xl bg-slate-50 border border-slate-100 p-3 text-xs sm:grid-cols-2">
                     <div>
                       <span className="block text-[10px] text-slate-500">
                         Avance initiale :
@@ -383,7 +397,7 @@ export function ProductDetailClient({ data }: { data: ProductDetailData }) {
                         Montant libre (au choix)
                       </span>
                     </div>
-                    <div className="text-right">
+                    <div className="sm:text-right">
                       <span className="block text-[10px] text-slate-500">
                         Délai pour solder le produit :
                       </span>
@@ -424,9 +438,9 @@ export function ProductDetailClient({ data }: { data: ProductDetailData }) {
                         </span>
                       </div>
                     </div>
-                    <div className="text-right shrink-0">
-                      <span className="block text-sm font-extrabold text-[#0B1528]">
-                        {formatSpacedDA(data.cashPriceDA)} DA
+                    <div className="text-end shrink-0">
+                      <span className="block text-sm font-extrabold text-[#0B1528]" dir="ltr">
+                        {formatLocalizedPriceDA(data.cashPriceDA, locale)}
                       </span>
                       <span className="block text-[10px] text-slate-400">
                         Étalement sur 3 mois
@@ -440,23 +454,23 @@ export function ProductDetailClient({ data }: { data: ProductDetailData }) {
                     domicile, sans dossier bancaire).
                   </p>
 
-                  <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-slate-50 border border-slate-100 p-2.5 text-center">
-                    <div className="rounded-lg bg-white p-2 border border-slate-100">
-                      <span className="block text-[9px] text-slate-400">1er versement</span>
-                      <span className="text-xs font-extrabold text-[#0B1528]">
-                        {formatSpacedDA(data.installmentMonths[0])} DA
+                  <div className="mt-3 grid grid-cols-3 gap-1.5 rounded-xl bg-slate-50 border border-slate-100 p-2 text-center sm:gap-2 sm:p-2.5">
+                    <div className="rounded-lg bg-white p-1.5 border border-slate-100 sm:p-2">
+                      <span className="block text-[9px] text-slate-400">1er vers.</span>
+                      <span className="text-[11px] font-extrabold text-[#0B1528] sm:text-xs" dir="ltr">
+                        {formatLocalizedPriceDA(data.installmentMonths[0], locale)}
                       </span>
                     </div>
-                    <div className="rounded-lg bg-white p-2 border border-slate-100">
-                      <span className="block text-[9px] text-slate-400">2e (30 jours)</span>
-                      <span className="text-xs font-extrabold text-emerald-700">
-                        {formatSpacedDA(data.installmentMonths[1])} DA
+                    <div className="rounded-lg bg-white p-1.5 border border-slate-100 sm:p-2">
+                      <span className="block text-[9px] text-slate-400">2e (30j)</span>
+                      <span className="text-[11px] font-extrabold text-emerald-700 sm:text-xs" dir="ltr">
+                        {formatLocalizedPriceDA(data.installmentMonths[1], locale)}
                       </span>
                     </div>
-                    <div className="rounded-lg bg-white p-2 border border-slate-100">
-                      <span className="block text-[9px] text-slate-400">3e (60 jours)</span>
-                      <span className="text-xs font-extrabold text-[#0B1528]">
-                        {formatSpacedDA(data.installmentMonths[2])} DA
+                    <div className="rounded-lg bg-white p-1.5 border border-slate-100 sm:p-2">
+                      <span className="block text-[9px] text-slate-400">3e (60j)</span>
+                      <span className="text-[11px] font-extrabold text-[#0B1528] sm:text-xs" dir="ltr">
+                        {formatLocalizedPriceDA(data.installmentMonths[2], locale)}
                       </span>
                     </div>
                   </div>
@@ -521,16 +535,20 @@ export function ProductDetailClient({ data }: { data: ProductDetailData }) {
               </div>
 
               {/* 3 mini-badges réassurance */}
-              <div className="grid grid-cols-3 gap-2 pt-1">
-                <div className="flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-2.5 py-2 text-[10px] font-semibold text-slate-600">
+              <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-3">
+                <div className="flex items-center gap-2 rounded-xl border border-slate-200/80 bg-white px-3 py-2 text-[11px] font-semibold text-slate-600 sm:px-2.5 sm:text-[10px]">
                   <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
                   <span>Déballage &amp; vérification avant paiement</span>
                 </div>
-                <div className="flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-2.5 py-2 text-[10px] font-semibold text-slate-600">
-                  <Wrench className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                  <span>SAV certifié réseau constructeur</span>
+                <div className="flex items-center gap-2 rounded-xl border border-slate-200/80 bg-white px-3 py-2 text-[11px] font-semibold text-slate-600 sm:px-2.5 sm:text-[10px]">
+                  {warrantyInfo.isLocal ? (
+                    <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                  ) : (
+                    <Clock className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                  )}
+                  <span>{warrantyInfo.ruleLabel}</span>
                 </div>
-                <div className="flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-2.5 py-2 text-[10px] font-semibold text-slate-600">
+                <div className="flex items-center gap-2 rounded-xl border border-slate-200/80 bg-white px-3 py-2 text-[11px] font-semibold text-slate-600 sm:px-2.5 sm:text-[10px]">
                   <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
                   <span>Aucune majoration ni frais caché</span>
                 </div>
@@ -553,37 +571,39 @@ export function ProductDetailClient({ data }: { data: ProductDetailData }) {
               </h2>
             </div>
 
-            {/* 3 Onglets */}
-            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1 self-start sm:self-auto">
+            <div className="flex w-full overflow-x-auto rounded-xl border border-slate-200 bg-slate-50 p-1 sm:inline-flex sm:w-auto">
               <button
                 type="button"
                 onClick={() => setActiveSpecTab("specs")}
-                className={`rounded-lg px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer ${activeSpecTab === "specs"
-                  ? "bg-[#0B1528] text-white"
-                  : "text-slate-600 hover:text-[#0B1528]"
-                  }`}
+                className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-bold transition-colors cursor-pointer sm:px-3.5 ${
+                  activeSpecTab === "specs"
+                    ? "bg-[#0B1528] text-white"
+                    : "text-slate-600 hover:text-[#0B1528]"
+                }`}
               >
-                Fiche Technique
+                {t("tabSpecs")}
               </button>
               <button
                 type="button"
                 onClick={() => setActiveSpecTab("dimensions")}
-                className={`rounded-lg px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer ${activeSpecTab === "dimensions"
-                  ? "bg-[#0B1528] text-white"
-                  : "text-slate-600 hover:text-[#0B1528]"
-                  }`}
+                className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-bold transition-colors cursor-pointer sm:px-3.5 ${
+                  activeSpecTab === "dimensions"
+                    ? "bg-[#0B1528] text-white"
+                    : "text-slate-600 hover:text-[#0B1528]"
+                }`}
               >
-                Manuel &amp; Dimensions
+                {t("tabWarranty")}
               </button>
               <button
                 type="button"
                 onClick={() => setActiveSpecTab("reviews")}
-                className={`rounded-lg px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer ${activeSpecTab === "reviews"
-                  ? "bg-[#0B1528] text-white"
-                  : "text-slate-600 hover:text-[#0B1528]"
-                  }`}
+                className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-bold transition-colors cursor-pointer sm:px-3.5 ${
+                  activeSpecTab === "reviews"
+                    ? "bg-[#0B1528] text-white"
+                    : "text-slate-600 hover:text-[#0B1528]"
+                }`}
               >
-                Avis Clients ({data.reviewCount})
+                {t("tabReviews")} ({data.reviewCount})
               </button>
             </div>
           </div>
@@ -628,16 +648,43 @@ export function ProductDetailClient({ data }: { data: ProductDetailData }) {
           )}
 
           {activeSpecTab === "dimensions" && (
-            <div className="mt-7 rounded-2xl border border-slate-200 bg-[#F8FAFC] p-6 space-y-3 text-sm text-slate-700">
-              <h3 className="text-base font-extrabold text-[#0B1528]">
-                Guide d&apos;installation &amp; dimensions
-              </h3>
-              <p className="text-xs leading-relaxed text-slate-600">
-                Prévoyez un dégagement de 5 cm à l&apos;arrière et sur les côtés pour assurer
-                une ventilation optimale du condenseur. La notice multilingue (Français /
-                Arabe) et la carte de garantie officielle sont incluses dans l&apos;emballage
-                d&apos;origine.
-              </p>
+            <div className="mt-7 grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div
+                className={`rounded-2xl border p-6 space-y-2.5 text-sm ${
+                  warrantyInfo.isLocal
+                    ? "border-emerald-200 bg-emerald-50/50 text-emerald-950"
+                    : "border-amber-200 bg-amber-50/50 text-amber-950"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider opacity-80">
+                    {warrantyInfo.originLabel}
+                  </span>
+                  <WarrantyBadge
+                    warrantyInput={data.storeProduct}
+                    locale={locale}
+                    variant="badge"
+                  />
+                </div>
+                <h3 className="text-base font-extrabold text-[#0B1528]">
+                  {warrantyInfo.ruleLabel}
+                </h3>
+                <p className="text-xs leading-relaxed text-slate-700">
+                  {warrantyInfo.explanation}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-[#F8FAFC] p-6 space-y-3 text-sm text-slate-700">
+                <h3 className="text-base font-extrabold text-[#0B1528]">
+                  Guide d&apos;installation &amp; livraison
+                </h3>
+                <p className="text-xs leading-relaxed text-slate-600">
+                  Prévoyez un dégagement de 5 cm à l&apos;arrière et sur les côtés pour assurer
+                  une ventilation optimale si l&apos;appareil en nécessite une. La notice et le
+                  bon de garantie correspondant à l&apos;origine du produit sont fournis à la
+                  réception.
+                </p>
+              </div>
             </div>
           )}
 
@@ -684,22 +731,19 @@ export function ProductDetailClient({ data }: { data: ProductDetailData }) {
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-600">
-              VOUS POURRIEZ AUSSI AIMER
+              {t("similarProducts")}
             </span>
             <h2 className="mt-0.5 text-xl font-extrabold tracking-tight text-[#0B1528]">
-              Produits similaires
+              {t("similarProducts")}
             </h2>
-            <p className="mt-1 text-xs text-slate-500 sm:text-sm">
-              Découvrez d&apos;autres appareils sélectionnés pour votre foyer.
-            </p>
           </div>
 
           <Link
             href={`/categories/${data.categorySlug}`}
             className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 hover:underline self-start sm:self-auto"
           >
-            <span>Voir tout le rayon {data.categoryName.toLowerCase()}</span>
-            <ArrowRight className="h-3.5 w-3.5" />
+            <span>{tCommon("seeAll")}</span>
+            <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
           </Link>
         </div>
 
@@ -711,10 +755,10 @@ export function ProductDetailClient({ data }: { data: ProductDetailData }) {
             >
               <div>
                 <div className="mb-2.5 flex items-center justify-between text-[10px] font-bold">
-                  <span className="uppercase tracking-wider text-slate-400">
+                  <span dir="ltr" className="uppercase tracking-wider text-slate-400">
                     {sim.brand}
                   </span>
-                  <span className="text-emerald-600">EN STOCK</span>
+                  <span className="text-emerald-600">{tCommon("inStock")}</span>
                 </div>
 
                 <div className="aspect-[16/10] w-full overflow-hidden rounded-xl bg-[#F4F7FA]">
@@ -743,18 +787,18 @@ export function ProductDetailClient({ data }: { data: ProductDetailData }) {
 
               <div className="mt-4 space-y-2.5">
                 <div>
-                  <span className="block text-[10px] text-slate-400">Prix comptant</span>
-                  <span className="text-lg font-extrabold text-[#0B1528]">
-                    {formatSpacedDA(sim.cashPriceDA)} DA
+                  <span className="block text-[10px] text-slate-400">
+                    {tCart("formula1Title")}
+                  </span>
+                  <span className="ltr-keep text-lg font-extrabold text-[#0B1528]">
+                    {formatLocalizedPriceDA(sim.cashPriceDA, locale)}
                   </span>
                 </div>
 
                 <div className="rounded-xl bg-[#F8FAFC] border border-slate-100 px-3 py-2 text-[11px]">
-                  <span className="block font-semibold text-slate-600">
-                    Facilité (+25%) : {formatSpacedDA(sim.installmentPriceDA)} DA
-                  </span>
-                  <span className="block font-bold text-emerald-700">
-                    Dès {formatSpacedDA(sim.monthlyDA)} DA/mois
+                  <span className="ltr-keep block font-bold text-emerald-700">
+                    {formatLocalizedPriceDA(sim.monthlyDA, locale)}
+                    {tCommon("perMonth")}
                   </span>
                 </div>
 
@@ -762,14 +806,43 @@ export function ProductDetailClient({ data }: { data: ProductDetailData }) {
                   href={`/produits/${sim.slug}`}
                   className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white transition-colors hover:bg-emerald-700"
                 >
-                  <span>Voir le produit</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
+                  <span>{tCommon("viewProduct")}</span>
+                  <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
                 </Link>
               </div>
             </article>
           ))}
         </div>
       </section>
+
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-2.5 shadow-[0_-4px_20px_rgba(11,21,40,0.08)] backdrop-blur-md lg:hidden">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
+          <div className="min-w-0">
+            <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              {selectedFormula === 1
+                ? tCart("formula1Title")
+                : selectedFormula === 2
+                  ? tCart("formula2Title")
+                  : tCart("formula3Title")}
+            </span>
+            <span className="ltr-keep block truncate text-base font-black text-[#0B1528]">
+              {formatLocalizedPriceDA(data.cashPriceDA * quantity, locale)}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              addToCart(data.storeProduct, quantity, selectedFormula, selectedColor)
+            }
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 cursor-pointer"
+          >
+            <ShoppingBag className="h-4 w-4" />
+            <span>
+              {tCommon("addToCart")} ({quantity})
+            </span>
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

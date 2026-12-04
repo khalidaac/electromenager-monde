@@ -1,4 +1,7 @@
+"use client";
+
 import React from "react";
+import { useTranslations } from "next-intl";
 import {
   MapPin,
   Phone,
@@ -7,9 +10,13 @@ import {
   Headphones,
   ChevronRight,
 } from "lucide-react";
+import { Link } from "@/i18n/navigation";
+import { STORE_SOCIAL_LINKS } from "@/data/wilayas";
 import { Logo } from "./Logo";
 
 export function Footer() {
+  const t = useTranslations("Footer");
+
   return (
     <footer id="contact" className="bg-[#0B1528] text-slate-300">
       <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
@@ -18,18 +25,20 @@ export function Footer() {
           <div className="lg:col-span-4 space-y-5">
             <Logo variant="dark" showTagline={false} showImage={false} />
             <p className="text-sm leading-relaxed text-slate-400">
-              Votre destination de confiance pour l&apos;équipement de la maison en Algérie.
-              Produits authentiques des plus grandes marques, garantis jusqu&apos;à 24 mois
-              (marques disponibles en Algérie) avec livraison rapide dans les 58 wilayas.
+              {t("description")}
             </p>
             <ul className="space-y-3 text-sm">
               <li className="flex items-start gap-2.5 text-slate-300">
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-                <span>Route L&apos;Azizi, Makhloufe, Bouzred, Hocine, N 22 El kahnar, ANNABA</span>
+                <span>{t("address")}</span>
               </li>
               <li className="flex items-center gap-2.5 text-slate-300">
                 <Phone className="h-4 w-4 shrink-0 text-emerald-400" />
-                <a href="tel:+213793722648" className="hover:text-white transition-colors">
+                <a
+                  href="tel:+213793722648"
+                  dir="ltr"
+                  className="hover:text-white transition-colors"
+                >
                   0793 72 26 48
                 </a>
               </li>
@@ -37,35 +46,86 @@ export function Footer() {
                 <Mail className="h-4 w-4 shrink-0 text-emerald-400" />
                 <a
                   href="mailto:electromenagermonde@gmail.com"
+                  dir="ltr"
                   className="hover:text-white transition-colors"
                 >
                   electromenagermonde@gmail.com
                 </a>
               </li>
             </ul>
+
+            <div className="pt-1">
+              <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                {t("followUs")}
+              </p>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <a
+                  href={STORE_SOCIAL_LINKS.facebookUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={t("facebookLabel")}
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2 text-xs font-semibold text-white transition-colors hover:border-[#1877F2]/60 hover:bg-[#1877F2]/15"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                    aria-hidden="true"
+                    className="h-4 w-4 text-[#1877F2]"
+                  >
+                    <path d="M22 12c0-5.523-4.477-10-10-10S2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.878v-6.987h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.988C18.343 21.128 22 16.991 22 12Z" />
+                  </svg>
+                  <span>{t("facebookLabel")}</span>
+                </a>
+
+                <a
+                  href={STORE_SOCIAL_LINKS.instagramUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={t("instagramLabel")}
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2 text-xs font-semibold text-white transition-colors hover:border-pink-500/60 hover:bg-pink-500/15"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                    className="h-4 w-4 text-pink-400"
+                  >
+                    <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+                    <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                    <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+                  </svg>
+                  <span>{t("instagramLabel")}</span>
+                </a>
+              </div>
+            </div>
           </div>
 
           {/* Colonne 2 : Navigation */}
           <div className="lg:col-span-2">
             <h3 className="text-xs font-bold uppercase tracking-wider text-white">
-              Navigation
+              {t("navigationTitle")}
             </h3>
             <ul className="mt-4 space-y-2.5 text-sm">
               {[
-                { label: "Accueil", href: "#" },
-                { label: "Catégories", href: "#categories" },
-                { label: "Marques partenaires", href: "#marques" },
-                { label: "Promotions du moment", href: "#promotions" },
-                { label: "Paiement échelonné", href: "#paiement" },
+                { label: t("navHome"), href: "/" },
+                { label: t("navCategories"), href: "/categories" },
+                { label: t("navBrands"), href: "/marques" },
+                { label: t("navPromos"), href: "/promotions" },
+                { label: t("navInstallments"), href: "/commander/facilite" },
+                { label: t("navTracking"), href: "/suivi-commande" },
               ].map((item) => (
-                <li key={item.label}>
-                  <a
+                <li key={item.href}>
+                  <Link
                     href={item.href}
                     className="inline-flex items-center gap-1.5 text-slate-400 transition-colors hover:text-emerald-400"
                   >
-                    <ChevronRight className="h-3.5 w-3.5 text-slate-600" />
+                    <ChevronRight className="h-3.5 w-3.5 text-slate-600 rtl:rotate-180" />
                     {item.label}
-                  </a>
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -74,24 +134,24 @@ export function Footer() {
           {/* Colonne 3 : Informations & Services */}
           <div className="lg:col-span-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-white">
-              Informations &amp; Services
+              {t("infoTitle")}
             </h3>
             <ul className="mt-4 space-y-2.5 text-sm">
               {[
-                { label: "Garantie jusqu'à 24 mois (Algérie)", href: "#engagements" },
-                { label: "Livraison sécurisée 58 Wilayas", href: "#engagements" },
-                { label: "Conditions de paiement facile", href: "#paiement" },
-                { label: "Paiement à la livraison (COD)", href: "#paiement" },
-                { label: "Service Après-Vente officiel", href: "#engagements" },
+                { label: t("infoGuarantee"), href: "/#engagements" },
+                { label: t("infoDelivery"), href: "/#engagements" },
+                { label: t("infoConditions"), href: "/commander/facilite" },
+                { label: t("infoCod"), href: "/commander/cash" },
+                { label: t("infoSav"), href: "/#engagements" },
               ].map((item) => (
                 <li key={item.label}>
-                  <a
+                  <Link
                     href={item.href}
                     className="inline-flex items-center gap-1.5 text-slate-400 transition-colors hover:text-emerald-400"
                   >
-                    <ChevronRight className="h-3.5 w-3.5 text-slate-600" />
+                    <ChevronRight className="h-3.5 w-3.5 text-slate-600 rtl:rotate-180" />
                     {item.label}
-                  </a>
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -100,11 +160,10 @@ export function Footer() {
           {/* Colonne 4 : Assistance directe */}
           <div className="lg:col-span-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-white">
-              Service Client
+              {t("supportTitle")}
             </h3>
             <p className="mt-4 text-xs leading-relaxed text-slate-400">
-              Une question sur un appareil ou sur les modalités de paiement ? Notre équipe vous
-              répond rapidement.
+              {t("supportDesc")}
             </p>
             <div className="mt-4 space-y-2.5">
               <a
@@ -116,7 +175,7 @@ export function Footer() {
                 <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-400">
                   <MessageCircle className="h-4 w-4" />
                 </span>
-                <span>Contacter sur WhatsApp</span>
+                <span>{t("whatsappCta")}</span>
               </a>
               <a
                 href="tel:+213793722648"
@@ -125,7 +184,7 @@ export function Footer() {
                 <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-400">
                   <Headphones className="h-4 w-4" />
                 </span>
-                <span>Appeler un conseiller</span>
+                <span>{t("callCta")}</span>
               </a>
             </div>
           </div>
@@ -133,13 +192,13 @@ export function Footer() {
 
         {/* Barre inférieure */}
         <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-6 text-xs text-slate-400 sm:flex-row">
-          <p>© {new Date().getFullYear()} Électroménager Monde. Tous droits réservés.</p>
+          <p>{t("copyright", { year: new Date().getFullYear() })}</p>
           <div className="flex flex-wrap items-center gap-4">
-            <span>Paiement à la livraison</span>
+            <span>{t("codLabel")}</span>
             <span className="text-slate-600">•</span>
-            <span>Paiement facilité</span>
+            <span>{t("easyLabel")}</span>
             <span className="text-slate-600">•</span>
-            <span className="text-emerald-400 font-medium">Algérie — 58 Wilayas</span>
+            <span className="text-emerald-400 font-medium">{t("algeria58")}</span>
           </div>
         </div>
       </div>

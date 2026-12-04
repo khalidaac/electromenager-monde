@@ -89,8 +89,8 @@ function getAllSearchableBrands(): SearchableBrand[] {
       subtitle:
         featured?.tagline ??
         (hasAlgeria24MWarranty(b.slug)
-          ? "Disponible en Algérie • Garantie 24 mois"
-          : "Électroménager certifié • Garantie 12 mois"),
+          ? "Marque locale • Garantie 24 mois"
+          : "Marque importée • Garantie de marche : 24 heures"),
       href: `/marques/${b.slug}`,
       searchTokens: normalizeSearchText(
         `${b.displayName} ${b.wordmark} ${b.slug} ${featured?.tagline ?? ""}`

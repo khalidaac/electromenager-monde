@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import Link from "next/link";
+import { useLocale, useTranslations } from "next-intl";
 import {
   ArrowRight,
   ChevronLeft,
@@ -13,8 +13,10 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react";
-import { formatPriceDA } from "@/data/catalog";
-import { getBrandWarrantyMonths } from "@/data/warranty";
+import { Link } from "@/i18n/navigation";
+import type { AppLocale } from "@/i18n/routing";
+import { formatLocalizedPriceDA } from "@/lib/i18n/localize";
+import { WarrantyBadge } from "@/components/ui/WarrantyBadge";
 import {
   smartphoneToStoreProduct,
   type SmartphoneBrandPageData,
@@ -42,6 +44,10 @@ function BrandMiniLogo({ logoType }: { logoType: SmartphoneBrandPageData["brand"
 }
 
 export function PhoneBrandDetailClient({ data }: { data: SmartphoneBrandPageData }) {
+  const t = useTranslations("CategoryPages");
+  const tCommon = useTranslations("Common");
+  const tHeader = useTranslations("Header");
+  const locale = useLocale() as AppLocale;
   const { brand, models } = data;
   const { addToCart } = useStore();
 
@@ -97,26 +103,26 @@ export function PhoneBrandDetailClient({ data }: { data: SmartphoneBrandPageData
     <div className="bg-[#F8FAFC] min-h-[70vh]">
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         {/* Fil d'Ariane propre */}
-        <nav aria-label="Fil d'Ariane" className="mb-5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+        <nav aria-label="Breadcrumb" className="mb-5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
           <Link href="/" className="hover:text-emerald-600 transition-colors">
-            Accueil
+            {tHeader("navHome")}
           </Link>
           <span>/</span>
           <Link href="/categories" className="hover:text-emerald-600 transition-colors">
-            Catégories
+            {tHeader("navCategories")}
           </Link>
           <span>/</span>
           <Link
             href="/categories/telephones"
             className="hover:text-emerald-600 transition-colors"
           >
-            Téléphones
+            {t("phonesTitle")}
           </Link>
           <span>/</span>
           <span className="font-semibold text-[#0B1528]">{brand.name}</span>
         </nav>
 
-        {/* En-tête Marque amélioré & épuré */}
+        {/* En-tête Marque */}
         <div className="flex flex-col gap-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div className="flex items-center gap-4">
             <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-slate-200/80 bg-[#F8FAFC]">
@@ -125,18 +131,18 @@ export function PhoneBrandDetailClient({ data }: { data: SmartphoneBrandPageData
             <div>
               <div className="flex flex-wrap items-center gap-2.5">
                 <h1 className="text-2xl font-extrabold tracking-tight text-[#0B1528] sm:text-3xl">
-                  Téléphones {brand.name}
+                  {brand.name}
                 </h1>
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 border border-emerald-200">
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  Garantie {getBrandWarrantyMonths(brand.slug)} Mois
-                </span>
+                <WarrantyBadge
+                  warrantyInput={brand.slug}
+                  locale={locale}
+                  variant="rule"
+                  className="rounded-full px-2.5 py-1 text-[11px]"
+                />
               </div>
               <p className="mt-1 text-xs text-slate-500 sm:text-sm">
-                Modèles 100 % neufs et scellés d&apos;usine • Paiement comptant ou 3x sans intérêt •{" "}
                 <span className="font-semibold text-slate-700">
-                  {filteredModels.length} modèle{filteredModels.length > 1 ? "s" : ""} disponible
-                  {filteredModels.length > 1 ? "s" : ""}
+                  {t("listingCount", { count: filteredModels.length })}
                 </span>
               </p>
             </div>
@@ -144,7 +150,7 @@ export function PhoneBrandDetailClient({ data }: { data: SmartphoneBrandPageData
 
           <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 bg-emerald-50/70 border border-emerald-100 rounded-xl px-3.5 py-2.5 shrink-0">
             <PackageCheck className="h-4 w-4 text-emerald-600" />
-            <span>Déballage devant livreur autorisé</span>
+            <span>{tCommon("wilayas58")}</span>
           </div>
         </div>
 
@@ -280,17 +286,17 @@ export function PhoneBrandDetailClient({ data }: { data: SmartphoneBrandPageData
                   <div className="mt-4 border-t border-slate-100 pt-4 space-y-3">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <div className="flex items-baseline gap-2">
-                        <span className="text-xl font-extrabold tracking-tight text-[#0B1528]">
-                          {formatPriceDA(item.priceDA)}
+                        <span className="ltr-keep text-xl font-extrabold tracking-tight text-[#0B1528]">
+                          {formatLocalizedPriceDA(item.priceDA, locale)}
                         </span>
                         {item.originalPriceDA && (
-                          <span className="text-xs font-medium text-slate-400 line-through">
-                            {formatPriceDA(item.originalPriceDA)}
+                          <span className="ltr-keep text-xs font-medium text-slate-400 line-through">
+                            {formatLocalizedPriceDA(item.originalPriceDA, locale)}
                           </span>
                         )}
                       </div>
-                      <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">
-                        3× {formatPriceDA(monthly3x)}
+                      <span className="ltr-keep text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">
+                        3× {formatLocalizedPriceDA(monthly3x, locale)}
                       </span>
                     </div>
 
@@ -299,14 +305,14 @@ export function PhoneBrandDetailClient({ data }: { data: SmartphoneBrandPageData
                         href={`/produits/${item.id}`}
                         className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white transition-colors hover:bg-emerald-700"
                       >
-                        <span>Voir le produit</span>
-                        <ArrowRight className="h-3.5 w-3.5" />
+                        <span>{tCommon("viewProduct")}</span>
+                        <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
                       </Link>
 
                       <button
                         type="button"
                         onClick={() => handleAddSmartphone(item)}
-                        aria-label={`Ajouter ${item.name} au panier`}
+                        aria-label={tCommon("addToCart")}
                         className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition-colors hover:border-emerald-500 hover:bg-emerald-50 hover:text-emerald-700 cursor-pointer"
                       >
                         <ShoppingCart className="h-4 w-4" />
@@ -449,22 +455,22 @@ export function PhoneBrandDetailClient({ data }: { data: SmartphoneBrandPageData
                     Prix Comptant TTC
                   </span>
                   <div className="flex items-baseline gap-2">
-                    <span className="text-xl font-extrabold text-[#0B1528]">
-                      {formatPriceDA(quickView.priceDA)}
+                    <span className="text-xl font-extrabold text-[#0B1528]" dir="ltr">
+                      {formatLocalizedPriceDA(quickView.priceDA, locale)}
                     </span>
                     {quickView.originalPriceDA && (
-                      <span className="text-xs text-slate-400 line-through">
-                        {formatPriceDA(quickView.originalPriceDA)}
+                      <span className="text-xs text-slate-400 line-through" dir="ltr">
+                        {formatLocalizedPriceDA(quickView.originalPriceDA, locale)}
                       </span>
                     )}
                   </div>
                 </div>
-                <div className="text-right">
+                <div className="text-end">
                   <span className="block text-[10px] font-bold text-emerald-700">
                     3 mois sans intérêt
                   </span>
-                  <span className="text-xs font-extrabold text-emerald-800">
-                    {formatPriceDA(Math.round(quickView.priceDA / 3))} / mois
+                  <span className="text-xs font-extrabold text-emerald-800" dir="ltr">
+                    {formatLocalizedPriceDA(Math.round(quickView.priceDA / 3), locale)} / mois
                   </span>
                 </div>
               </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import {
   AlertTriangle,
   Boxes,
@@ -14,10 +15,14 @@ import {
 import { AdminShell } from "@/components/admin/AdminShell";
 import { StatCard } from "@/components/admin/StatCard";
 import { useAdmin } from "@/lib/admin/AdminContext";
-import { formatDA, getStockLevel } from "@/lib/admin/utils";
+import { useAdminI18n } from "@/lib/admin/AdminI18nContext";
+import { getStockLevel } from "@/lib/admin/utils";
+import { formatLocalizedPriceDA, localizeProduct } from "@/lib/i18n/localize";
 
 export default function AdminStocksPage() {
   const { products, adjustStock, updateProduct } = useAdmin();
+  const { adminLocale } = useAdminI18n();
+  const t = useTranslations("Admin.stocksPage");
 
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"all" | "ok" | "low" | "out">("all");
@@ -39,13 +44,15 @@ export default function AdminStocksPage() {
       const lvl = getStockLevel(p);
       if (filter !== "all" && lvl !== filter) return false;
       if (!q) return true;
+      const localized = localizeProduct(p, adminLocale);
       return (
         p.name.toLowerCase().includes(q) ||
+        localized.name.toLowerCase().includes(q) ||
         p.sku.toLowerCase().includes(q) ||
         p.brand.toLowerCase().includes(q)
       );
     });
-  }, [products, search, filter]);
+  }, [products, search, filter, adminLocale]);
 
   const exportCsv = () => {
     const header = "SKU;Produit;Marque;Catégorie;Stock;Seuil alerte;Prix DA;Statut\n";
@@ -53,7 +60,7 @@ export default function AdminStocksPage() {
       .map((p) => {
         const lvl = getStockLevel(p);
         const label =
-          lvl === "out" ? "Rupture" : lvl === "low" ? "Stock faible" : "Disponible";
+          lvl === "out" ? t("stateOut") : lvl === "low" ? t("stateLow") : t("stateOk");
         return `"${p.sku}";"${p.name.replace(/"/g, '""')}";"${p.brand}";"${p.categoryName}";${p.stockQuantity};${p.lowStockThreshold};${p.priceDA};"${label}"`;
       })
       .join("\n");
@@ -70,8 +77,8 @@ export default function AdminStocksPage() {
 
   return (
     <AdminShell
-      title="Gestion des stocks"
-      subtitle="Contrôlez les quantités disponibles, les seuils d'alerte et les ruptures en temps réel."
+      title={t("title")}
+      subtitle={t("subtitle")}
       actions={
         <button
           type="button"
@@ -79,36 +86,38 @@ export default function AdminStocksPage() {
           className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-[#0B1528] hover:bg-slate-50 cursor-pointer"
         >
           <Download className="h-4 w-4 text-emerald-600" />
-          Exporter CSV
+          {t("exportCsv")}
         </button>
       }
     >
       <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          title="Unités en stock"
+          title={t("kpiUnits")}
           value={String(stats.totalUnits)}
-          subtitle={`Valeur : ${formatDA(stats.totalValueDA)}`}
+          subtitle={t("valueSub", {
+            amount: formatLocalizedPriceDA(stats.totalValueDA, adminLocale),
+          })}
           icon={Boxes}
           accent="emerald"
         />
         <StatCard
-          title="Stock satisfaisant"
+          title={t("kpiOk")}
           value={String(products.length - stats.lowCount - stats.outCount)}
-          subtitle="au-dessus du seuil"
+          subtitle={t("aboveThreshold")}
           icon={CheckCircle2}
           accent="sky"
         />
         <StatCard
-          title="Alertes stock faible"
+          title={t("kpiLow")}
           value={String(stats.lowCount)}
-          subtitle="réapprovisionnement conseillé"
+          subtitle={t("restockRec")}
           icon={AlertTriangle}
           accent="amber"
         />
         <StatCard
-          title="Ruptures de stock"
+          title={t("kpiOut")}
           value={String(stats.outCount)}
-          subtitle="indisponibles à la vente"
+          subtitle={t("unavailable")}
           icon={XCircle}
           accent="rose"
         />
@@ -117,23 +126,23 @@ export default function AdminStocksPage() {
       {/* Filtres */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs">
         <div className="relative w-full max-w-sm">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Rechercher SKU, produit, marque..."
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-xs sm:text-sm text-[#0B1528]"
+            placeholder={t("searchPlaceholder")}
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 ps-9 pe-3 text-xs sm:text-sm text-[#0B1528]"
           />
         </div>
 
         <div className="flex flex-wrap gap-2">
           {(
             [
-              { key: "all", label: `Tous (${products.length})` },
-              { key: "ok", label: "Disponibles" },
-              { key: "low", label: `Stock faible (${stats.lowCount})` },
-              { key: "out", label: `Rupture (${stats.outCount})` },
+              { key: "all", label: t("tabAll", { count: products.length }) },
+              { key: "ok", label: t("tabOk") },
+              { key: "low", label: t("tabLow", { count: stats.lowCount }) },
+              { key: "out", label: t("tabOut", { count: stats.outCount }) },
             ] as const
           ).map((tab) => (
             <button
@@ -155,41 +164,42 @@ export default function AdminStocksPage() {
       {/* Tableau stocks */}
       <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-start text-xs">
             <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
               <tr>
-                <th className="px-4 py-3">Produit</th>
-                <th className="px-4 py-3">SKU</th>
-                <th className="px-4 py-3">État</th>
-                <th className="px-4 py-3">Quantité</th>
-                <th className="px-4 py-3">Seuil d&apos;alerte</th>
-                <th className="px-4 py-3 text-right">Valeur stock</th>
+                <th className="px-4 py-3">{t("colProduct")}</th>
+                <th className="px-4 py-3">{t("colSku")}</th>
+                <th className="px-4 py-3">{t("colState")}</th>
+                <th className="px-4 py-3">{t("colQty")}</th>
+                <th className="px-4 py-3">{t("colThreshold")}</th>
+                <th className="px-4 py-3 text-end">{t("colValue")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filtered.map((product) => {
                 const lvl = getStockLevel(product);
+                const localized = localizeProduct(product, adminLocale);
                 return (
                   <tr key={product.id} className="hover:bg-slate-50/80">
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
                         <img
                           src={product.image}
-                          alt={product.name}
+                          alt={localized.name}
                           className="h-10 w-12 shrink-0 rounded-lg border border-slate-200 bg-slate-50 object-cover"
                         />
                         <div className="min-w-0 max-w-xs">
                           <p className="truncate font-bold text-[#0B1528]">
-                            {product.name}
+                            {localized.name}
                           </p>
                           <p className="text-[11px] text-slate-500">
-                            {product.brand} • {product.categoryName}
+                            {product.brand} • {localized.categoryName}
                           </p>
                         </div>
                       </div>
                     </td>
 
-                    <td className="px-4 py-3 font-mono text-[11px] font-semibold text-slate-600">
+                    <td className="px-4 py-3 font-mono text-[11px] font-semibold text-slate-600" dir="ltr">
                       {product.sku}
                     </td>
 
@@ -204,27 +214,28 @@ export default function AdminStocksPage() {
                         }`}
                       >
                         {lvl === "out"
-                          ? "Rupture"
+                          ? t("stateOut")
                           : lvl === "low"
-                            ? "Stock faible"
-                            : "En stock"}
+                            ? t("stateLow")
+                            : t("stateOk")}
                       </span>
                     </td>
 
                     <td className="px-4 py-3">
-                      <div className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
+                      <div className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1" dir="ltr">
                         <button
                           type="button"
                           onClick={() =>
                             adjustStock(product.id, product.stockQuantity - 1)
                           }
                           className="rounded-lg p-1 text-slate-600 hover:bg-white cursor-pointer"
-                          aria-label="Retirer 1"
+                          aria-label={t("minusOne")}
                         >
                           <Minus className="h-3.5 w-3.5" />
                         </button>
                         <input
                           type="number"
+                          dir="ltr"
                           min={0}
                           value={product.stockQuantity}
                           onChange={(e) =>
@@ -238,7 +249,7 @@ export default function AdminStocksPage() {
                             adjustStock(product.id, product.stockQuantity + 1)
                           }
                           className="rounded-lg p-1 text-slate-600 hover:bg-white cursor-pointer"
-                          aria-label="Ajouter 1"
+                          aria-label={t("plusOne")}
                         >
                           <Plus className="h-3.5 w-3.5" />
                         </button>
@@ -248,6 +259,7 @@ export default function AdminStocksPage() {
                     <td className="px-4 py-3">
                       <input
                         type="number"
+                        dir="ltr"
                         min={1}
                         value={product.lowStockThreshold}
                         onChange={(e) =>
@@ -259,8 +271,11 @@ export default function AdminStocksPage() {
                       />
                     </td>
 
-                    <td className="px-4 py-3 text-right font-extrabold text-[#0B1528] whitespace-nowrap">
-                      {formatDA(product.stockQuantity * product.priceDA)}
+                    <td className="px-4 py-3 text-end font-extrabold text-[#0B1528] whitespace-nowrap" dir="ltr">
+                      {formatLocalizedPriceDA(
+                        product.stockQuantity * product.priceDA,
+                        adminLocale
+                      )}
                     </td>
                   </tr>
                 );
