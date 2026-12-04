@@ -7,7 +7,6 @@ import {
   CreditCard,
   LayoutGrid,
   ShieldCheck,
-  Store,
   Truck,
 } from "lucide-react";
 
@@ -101,11 +100,7 @@ export function HeroSection() {
                 />
               </div>
 
-              <div className="mt-1.5 flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#081326]/90 px-3 py-2 text-[11px] text-slate-200">
-                <span className="inline-flex min-w-0 items-center gap-1.5 truncate font-medium">
-                  <Store className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                  <span className="truncate">{t("facadeCaption")}</span>
-                </span>
+              <div className="mt-1.5 flex items-center justify-end gap-2 rounded-xl border border-white/10 bg-[#081326]/90 px-3 py-2 text-[11px] text-slate-200">
                 <span
                   dir="ltr"
                   className="shrink-0 font-extrabold tracking-tight text-white"
