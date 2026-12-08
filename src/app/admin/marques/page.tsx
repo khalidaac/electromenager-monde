@@ -247,19 +247,11 @@ export default function AdminBrandsPage() {
             >
               <div>
                 <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-3">
-                    {brand.logoUrl ? (
-                      <img
-                        src={brand.logoUrl}
-                        alt={brand.displayName}
-                        className="h-10 w-10 rounded-xl border border-slate-200 object-contain p-1"
-                      />
-                    ) : (
-                      <div className="flex h-10 items-center rounded-xl border border-slate-200 bg-slate-50 px-3">
-                        <BrandLogoMark brand={brand} compact />
-                      </div>
-                    )}
-                    <div>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex h-11 w-16 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white p-1.5 shadow-2xs">
+                      <BrandLogoMark brand={brand} compact />
+                    </div>
+                    <div className="min-w-0">
                       <h3 className="text-sm font-extrabold text-[#0B1528]">
                         {brand.displayName}
                       </h3>
@@ -339,8 +331,8 @@ export default function AdminBrandsPage() {
                         }}
                         className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-[#0B1528] focus:border-emerald-600 focus:outline-none cursor-pointer"
                       >
-                        <option value="local">{t("monthsUnit", { months: 24 })}</option>
-                        <option value="imported">{t("warrantyImported24h")}</option>
+                        <option value="local">{t("originLocalOption")}</option>
+                        <option value="imported">{t("originImportedOption")}</option>
                       </select>
                     </div>
                   );

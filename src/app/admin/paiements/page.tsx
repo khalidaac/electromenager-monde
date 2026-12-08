@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   CreditCard,
   Eye,
+  Globe,
   Landmark,
   Wallet,
 } from "lucide-react";
@@ -17,7 +18,7 @@ import { FormulaBadge, PaymentStatusBadge } from "@/components/admin/StatusBadge
 import { OrderDetailDrawer } from "@/components/admin/OrderDetailDrawer";
 import { useAdmin } from "@/lib/admin/AdminContext";
 import { useAdminI18n } from "@/lib/admin/AdminI18nContext";
-import { formatPriceEURFromDA } from "@/data/currency";
+import { convertDAToEUR, formatPriceEURFromDA } from "@/data/currency";
 import {
   formatLocalizedDate,
   formatLocalizedEUR,
@@ -33,6 +34,9 @@ export default function AdminPaymentsPage() {
   const tCommon = useTranslations("Admin.common");
 
   const [formulaFilter, setFormulaFilter] = useState<"all" | "1" | "2" | "3">("all");
+  const [channelFilter, setChannelFilter] = useState<
+    "all" | "visa" | "paypal" | "edahabia" | "baridimob" | "cod"
+  >("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
 
@@ -41,11 +45,29 @@ export default function AdminPaymentsPage() {
     const totalVolume = valid.reduce((s, o) => s + o.totalDA, 0);
     const totalPaid = valid.reduce((s, o) => s + o.paidDA, 0);
     const totalRemaining = valid.reduce((s, o) => s + o.remainingDA, 0);
-    const baridimobOrders = valid.filter(
+    const localElectronicOrders = valid.filter(
       (o) =>
         o.cashPaymentMethod === "baridimob" ||
-        o.formula === 2 ||
-        Boolean(o.baridimobRef || o.baridimobPayer)
+        o.cashPaymentMethod === "edahabia" ||
+        o.advancePaymentMethod === "baridimob" ||
+        o.advancePaymentMethod === "edahabia" ||
+        Boolean(o.baridimobRef || o.baridimobPayer || o.edahabiaPayer)
+    );
+    const internationalOrders = valid.filter(
+      (o) =>
+        o.cashPaymentMethod === "visa" ||
+        o.cashPaymentMethod === "paypal" ||
+        o.advancePaymentMethod === "visa" ||
+        o.advancePaymentMethod === "paypal" ||
+        o.balanceMethod === "cod_visa" ||
+        o.balanceMethod === "cod_paypal" ||
+        o.preferredInstallmentChannel === "international_eur" ||
+        o.currency === "EUR" ||
+        Boolean(o.internationalPayer)
+    );
+    const internationalEUR = internationalOrders.reduce(
+      (s, o) => s + (o.totalEUR ?? convertDAToEUR(o.totalDA)),
+      0
     );
     const faciliteOrders = valid.filter((o) => o.formula === 3);
 
@@ -53,18 +75,61 @@ export default function AdminPaymentsPage() {
       totalVolume,
       totalPaid,
       totalRemaining,
-      baridimobCount: baridimobOrders.length,
+      baridimobCount: localElectronicOrders.length,
+      internationalCount: internationalOrders.length,
+      internationalEUR,
       faciliteRemaining: faciliteOrders.reduce((s, o) => s + o.remainingDA, 0),
     };
   }, [orders]);
 
+  const matchesChannel = (
+    o: (typeof orders)[number],
+    channel: typeof channelFilter
+  ): boolean => {
+    if (channel === "all") return true;
+    if (channel === "visa") {
+      return (
+        o.cashPaymentMethod === "visa" ||
+        o.advancePaymentMethod === "visa" ||
+        o.balanceMethod === "cod_visa" ||
+        o.internationalPayer?.method === "visa"
+      );
+    }
+    if (channel === "paypal") {
+      return (
+        o.cashPaymentMethod === "paypal" ||
+        o.advancePaymentMethod === "paypal" ||
+        o.balanceMethod === "cod_paypal" ||
+        o.internationalPayer?.method === "paypal"
+      );
+    }
+    if (channel === "edahabia") {
+      return (
+        o.cashPaymentMethod === "edahabia" ||
+        o.advancePaymentMethod === "edahabia" ||
+        o.balanceMethod === "cod_edahabia" ||
+        Boolean(o.edahabiaPayer)
+      );
+    }
+    if (channel === "baridimob") {
+      return (
+        o.cashPaymentMethod === "baridimob" ||
+        o.advancePaymentMethod === "baridimob" ||
+        o.balanceMethod === "cod_baridimob" ||
+        Boolean(o.baridimobRef || o.baridimobPayer)
+      );
+    }
+    return o.cashPaymentMethod === "cod" || o.balanceMethod === "cod_cash";
+  };
+
   const filtered = useMemo(() => {
     return orders.filter((o) => {
       if (formulaFilter !== "all" && String(o.formula) !== formulaFilter) return false;
+      if (!matchesChannel(o, channelFilter)) return false;
       if (statusFilter !== "all" && o.paymentStatus !== statusFilter) return false;
       return true;
     });
-  }, [orders, formulaFilter, statusFilter]);
+  }, [orders, formulaFilter, channelFilter, statusFilter]);
 
   const selectedOrder = useMemo(
     () => orders.find((o) => o.id === selectedOrderId) ?? null,
@@ -73,7 +138,7 @@ export default function AdminPaymentsPage() {
 
   return (
     <AdminShell title={t("title")} subtitle={t("subtitle")}>
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <StatCard
           title={t("kpiCollected")}
           value={formatLocalizedPriceDA(summary.totalPaid, adminLocale)}
@@ -95,6 +160,15 @@ export default function AdminPaymentsPage() {
           value={String(summary.baridimobCount)}
           subtitle={t("ripSub", { rip: settings.baridimobRip })}
           icon={Landmark}
+          accent="sky"
+        />
+        <StatCard
+          title={t("kpiInternational")}
+          value={String(summary.internationalCount)}
+          subtitle={t("internationalSub", {
+            amount: formatLocalizedEUR(summary.internationalEUR, adminLocale),
+          })}
+          icon={Globe}
           accent="sky"
         />
         <StatCard
@@ -132,22 +206,92 @@ export default function AdminPaymentsPage() {
           ))}
         </div>
 
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-[#0B1528]"
-        >
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={channelFilter}
+            onChange={(e) =>
+              setChannelFilter(e.target.value as typeof channelFilter)
+            }
+            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-[#0B1528]"
+          >
+            <option value="all">{t("allChannels")}</option>
+            <option value="visa">{t("channelVisa")}</option>
+            <option value="paypal">{t("channelPaypal")}</option>
+            <option value="edahabia">{t("channelEdahabia")}</option>
+            <option value="baridimob">{t("channelBaridimob")}</option>
+            <option value="cod">{t("channelCod")}</option>
+          </select>
+
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-[#0B1528]"
+          >
           <option value="all">{t("allPayStatuses")}</option>
           <option value="en_attente">{tDrawer("paidEnAttente")}</option>
           <option value="partiel">{tDrawer("paidPartiel")}</option>
           <option value="paye">{tDrawer("paidFull")}</option>
           <option value="rembourse">{tDrawer("paidRefunded")}</option>
         </select>
+        </div>
       </div>
 
       {/* Tableau paiements */}
       <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
-        <div className="overflow-x-auto">
+        {/* Vue Cartes Mobile */}
+        <div className="divide-y divide-slate-100 md:hidden">
+          {filtered.map((order) => (
+            <div
+              key={`${order.id}-mobile`}
+              onClick={() => setSelectedOrderId(order.id)}
+              className="space-y-2.5 p-4 hover:bg-slate-50/70 cursor-pointer"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-xs font-extrabold text-[#0B1528]" dir="ltr">
+                    {order.reference}
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    {order.customer.fullName} • {formatLocalizedDate(order.createdAtISO, adminLocale)}
+                  </p>
+                </div>
+                <PaymentStatusBadge status={order.paymentStatus} />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <FormulaBadge formula={order.formula} />
+                {(order.cashPaymentMethod === "visa" ||
+                  order.advancePaymentMethod === "visa" ||
+                  order.internationalPayer?.method === "visa") && (
+                  <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
+                    Visa (€)
+                  </span>
+                )}
+                {(order.cashPaymentMethod === "paypal" ||
+                  order.advancePaymentMethod === "paypal" ||
+                  order.internationalPayer?.method === "paypal") && (
+                  <span className="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-700">
+                    PayPal (€)
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-extrabold text-[#0B1528]" dir="ltr">
+                  {formatLocalizedPriceDA(order.totalDA, adminLocale)}
+                </span>
+                <span className="text-[11px] text-slate-500">
+                  {tCommon("paid")} :{" "}
+                  <strong className="text-emerald-700" dir="ltr">
+                    {formatLocalizedPriceDA(order.paidDA, adminLocale)}
+                  </strong>
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full text-start text-xs">
             <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
               <tr>
@@ -230,15 +374,26 @@ export default function AdminPaymentsPage() {
                       ) : order.internationalPayer ? (
                         <div>
                           <div className="font-bold text-sky-700">
-                            {order.internationalPayer.method.toUpperCase()} •{" "}
-                            {order.currency === "EUR"
-                              ? order.totalEUR !== undefined
-                                ? formatLocalizedEUR(order.totalEUR, adminLocale)
-                                : formatPriceEURFromDA(order.totalDA)
+                            {order.internationalPayer.method === "paypal" ? "PAYPAL" : "VISA"}
+                            {order.internationalPayer.cardLast4
+                              ? ` •••• ${order.internationalPayer.cardLast4}`
                               : ""}
+                            {order.currency === "EUR"
+                              ? ` • ${
+                                  order.totalEUR !== undefined
+                                    ? formatLocalizedEUR(order.totalEUR, adminLocale)
+                                    : formatPriceEURFromDA(order.totalDA)
+                                }`
+                              : ""}
+                          </div>
+                          <div className="font-sans text-slate-600">
+                            {order.internationalPayer.holderName}
                           </div>
                           <div className="font-sans text-slate-500">
                             {order.internationalPayer.email}
+                            {order.internationalPayer.transactionRef
+                              ? ` • ${order.internationalPayer.transactionRef}`
+                              : ""}
                           </div>
                         </div>
                       ) : order.baridimobRef ? (

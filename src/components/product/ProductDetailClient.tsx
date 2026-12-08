@@ -11,7 +11,6 @@ import {
   Clock,
   Cpu,
   Layers,
-  MessageCircle,
   Minus,
   Phone,
   Plus,
@@ -35,7 +34,9 @@ import {
 import { formatLocalizedPriceDA, localizeProduct } from "@/lib/i18n/localize";
 import { useStore } from "@/context/StoreContext";
 import { WarrantyBadge } from "@/components/ui/WarrantyBadge";
+import { WhatsAppIcon } from "@/components/ui/WhatsAppIcon";
 import { resolveProductWarranty } from "@/data/warranty";
+import { buildProductWhatsAppUrl } from "@/lib/whatsapp";
 
 function SpecIcon({ iconKey }: { iconKey: ProductSpecCard["iconKey"] }) {
   switch (iconKey) {
@@ -515,22 +516,22 @@ export function ProductDetailClient({ data }: { data: ProductDetailData }) {
                 </button>
               </div>
 
-              <div className="flex items-center gap-2.5">
+              <div className="space-y-2">
                 <a
                   href="tel:+213793722648"
-                  className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#0B1528] px-4 text-xs font-bold text-white transition-colors hover:bg-slate-800 sm:text-sm"
+                  className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0B1528] px-4 text-xs font-bold text-white transition-colors hover:bg-slate-800 sm:text-sm"
                 >
                   <Phone className="h-4 w-4 text-emerald-400" />
                   <span>Commander par Tél : 0793 72 26 48</span>
                 </a>
                 <a
-                  href="https://wa.me/213793722648"
+                  href={buildProductWhatsAppUrl(localizedStoreProduct.name, locale)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label="Contacter sur WhatsApp"
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-500 text-white transition-colors hover:bg-emerald-400"
+                  className="flex min-h-11 w-full items-center justify-center gap-2.5 rounded-xl border border-[#25D366]/45 bg-[#25D366]/[0.08] px-4 py-2.5 text-center text-xs font-bold text-[#0B1528] transition-colors hover:border-[#25D366] hover:bg-[#25D366]/15 sm:text-sm"
                 >
-                  <MessageCircle className="h-5 w-5" />
+                  <WhatsAppIcon className="h-5 w-5 shrink-0 text-[#25D366]" />
+                  <span>{t("productWhatsappQuestion")}</span>
                 </a>
               </div>
 

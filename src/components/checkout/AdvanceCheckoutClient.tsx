@@ -13,7 +13,6 @@ import {
   Headphones,
   Lock,
   MapPin,
-  MessageCircle,
   PackageCheck,
   Phone,
   ShieldCheck,
@@ -48,6 +47,8 @@ import {
   CheckoutAccountBanner,
   useCheckoutAccountPrefill,
 } from "./CheckoutAccountSection";
+import { WhatsAppIcon } from "@/components/ui/WhatsAppIcon";
+import { buildOrderHelpWhatsAppUrl } from "@/lib/whatsapp";
 import {
   convertDAToEUR,
   isEuroPaymentMethod,
@@ -91,6 +92,7 @@ export function AdvanceCheckoutClient() {
   const router = useRouter();
   const locale = useLocale() as AppLocale;
   const t = useTranslations("Checkout");
+  const tCommon = useTranslations("Common");
   const tConf = useTranslations("Confirmation");
   const tCart = useTranslations("Cart");
   const { cart, clearFormula } = useStore();
@@ -957,12 +959,21 @@ export function AdvanceCheckoutClient() {
                       </span>
                     </div>
                     <a
-                      href={BARIDIMOB_OFFICIAL_ACCOUNT.whatsappHref}
+                      href={buildOrderHelpWhatsAppUrl({
+                        locale,
+                        stage: "checkout_advance",
+                        items: advanceItems.map((item) => ({
+                          name: localizeProduct(item.product, locale).name,
+                          quantity: item.quantity,
+                        })),
+                        totalLabel: formatLocalizedPriceDA(advanceTotalDA, locale),
+                        wilaya: localizeWilaya(wilaya, locale),
+                      })}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 font-extrabold text-emerald-700 hover:underline shrink-0"
                     >
-                      <MessageCircle className="h-3.5 w-3.5" />
+                      <WhatsAppIcon className="h-3.5 w-3.5 text-[#25D366]" />
                       <span>{t("advWhatsappArrow")} →</span>
                     </a>
                   </div>
@@ -1480,13 +1491,22 @@ export function AdvanceCheckoutClient() {
                 </div>
 
                 <a
-                  href={BARIDIMOB_OFFICIAL_ACCOUNT.whatsappHref}
+                  href={buildOrderHelpWhatsAppUrl({
+                    locale,
+                    stage: "checkout_advance",
+                    items: advanceItems.map((item) => ({
+                      name: localizeProduct(item.product, locale).name,
+                      quantity: item.quantity,
+                    })),
+                    totalLabel: formatLocalizedPriceDA(advanceTotalDA, locale),
+                    wilaya: localizeWilaya(wilaya, locale),
+                  })}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs font-extrabold text-[#0B1528] hover:border-emerald-300 hover:bg-emerald-50/60 transition-colors"
+                  className="flex items-center justify-center gap-2 rounded-xl border border-[#25D366]/45 bg-[#25D366]/[0.08] px-4 py-3 text-center text-xs font-extrabold text-[#0B1528] transition-colors hover:border-[#25D366] hover:bg-[#25D366]/15"
                 >
-                  <MessageCircle className="h-4 w-4 text-emerald-600" />
-                  <span>{t("needHelpWhatsappCta")}</span>
+                  <WhatsAppIcon className="h-4.5 w-4.5 shrink-0 text-[#25D366]" />
+                  <span>{tCommon("orderHelpWhatsappCta")}</span>
                 </a>
               </div>
 

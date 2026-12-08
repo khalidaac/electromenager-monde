@@ -464,6 +464,7 @@ export function customerToRow(c: AdminCustomer): RowRecord {
 export function rowToCustomer(r: RowRecord): AdminCustomer {
   return {
     id: String(r.id),
+    authUserId: r.auth_user_id ? String(r.auth_user_id) : undefined,
     fullName: String(r.full_name),
     phone: String(r.phone),
     email: r.email ? String(r.email) : undefined,

@@ -10,7 +10,7 @@ import {
   Printer,
   RefreshCw,
   Search,
-  XCircle,
+  UserCheck,
 } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { OrderDetailDrawer } from "@/components/admin/OrderDetailDrawer";
@@ -50,6 +50,7 @@ export default function AdminOrdersPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [formulaFilter, setFormulaFilter] = useState<string>("all");
+  const [customerTypeFilter, setCustomerTypeFilter] = useState<"all" | "account" | "guest">("all");
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -62,16 +63,19 @@ export default function AdminOrdersPage() {
     return orders.filter((o) => {
       if (statusFilter !== "all" && o.status !== statusFilter) return false;
       if (formulaFilter !== "all" && String(o.formula) !== formulaFilter) return false;
+      if (customerTypeFilter === "account" && !o.userId) return false;
+      if (customerTypeFilter === "guest" && Boolean(o.userId)) return false;
       if (!q) return true;
       return (
         o.reference.toLowerCase().includes(q) ||
         o.customer.fullName.toLowerCase().includes(q) ||
+        (o.customer.email ?? "").toLowerCase().includes(q) ||
         o.customer.phone.toLowerCase().includes(q) ||
         o.customer.wilaya.toLowerCase().includes(q) ||
         o.customer.commune.toLowerCase().includes(q)
       );
     });
-  }, [orders, search, statusFilter, formulaFilter]);
+  }, [orders, search, statusFilter, formulaFilter, customerTypeFilter]);
 
   const selectedOrder = useMemo(
     () => orders.find((o) => o.id === selectedOrderId) ?? null,
@@ -102,7 +106,7 @@ export default function AdminOrdersPage() {
     >
       {/* Filtres */}
       <div className="mb-5 grid grid-cols-1 gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs md:grid-cols-12">
-        <div className="relative md:col-span-6">
+        <div className="relative md:col-span-5">
           <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             type="search"
@@ -130,7 +134,7 @@ export default function AdminOrdersPage() {
           </select>
         </div>
 
-        <div className="md:col-span-3">
+        <div className="md:col-span-2">
           <select
             value={formulaFilter}
             onChange={(e) => setFormulaFilter(e.target.value)}
@@ -140,6 +144,20 @@ export default function AdminOrdersPage() {
             <option value="1">{t("f1Label")}</option>
             <option value="2">{t("f2Label")}</option>
             <option value="3">{t("f3Label")}</option>
+          </select>
+        </div>
+
+        <div className="md:col-span-2">
+          <select
+            value={customerTypeFilter}
+            onChange={(e) =>
+              setCustomerTypeFilter(e.target.value as "all" | "account" | "guest")
+            }
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-[#0B1528] focus:border-emerald-600 focus:outline-none"
+          >
+            <option value="all">{t("allCustomerTypes")}</option>
+            <option value="account">{t("filterAccount")}</option>
+            <option value="guest">{t("filterGuest")}</option>
           </select>
         </div>
       </div>
@@ -183,8 +201,14 @@ export default function AdminOrdersPage() {
 
                 <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3 text-xs space-y-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-[#0B1528] truncate">
-                      {order.customer.fullName}
+                    <span className="inline-flex items-center gap-1.5 font-bold text-[#0B1528] truncate">
+                      <span className="truncate">{order.customer.fullName}</span>
+                      {order.userId && (
+                        <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold text-emerald-800">
+                          <UserCheck className="h-2.5 w-2.5" />
+                          {t("accountBadge")}
+                        </span>
+                      )}
                     </span>
                     <span className="font-semibold text-slate-600 shrink-0" dir="ltr">
                       {order.customer.phone}
@@ -246,16 +270,6 @@ export default function AdminOrdersPage() {
                         className="rounded-lg bg-emerald-50 p-1.5 text-emerald-700 hover:bg-emerald-100 cursor-pointer"
                       >
                         <CheckCircle2 className="h-4 w-4" />
-                      </button>
-                    )}
-                    {order.status !== "annulee" && (
-                      <button
-                        type="button"
-                        title={t("cancel")}
-                        onClick={() => updateOrderStatus(order.id, "annulee")}
-                        className="rounded-lg bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100 cursor-pointer"
-                      >
-                        <XCircle className="h-4 w-4" />
                       </button>
                     )}
                     <a
@@ -328,9 +342,20 @@ export default function AdminOrdersPage() {
                         </div>
                       </td>
 
-                      <td className="px-3 py-3 max-w-[175px]">
-                        <div className="truncate font-bold text-[#0B1528]">
-                          {order.customer.fullName}
+                      <td className="px-3 py-3 max-w-[185px]">
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate font-bold text-[#0B1528]">
+                            {order.customer.fullName}
+                          </span>
+                          <span
+                            className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-bold ${
+                              order.userId
+                                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                : "bg-slate-100 text-slate-600"
+                            }`}
+                          >
+                            {order.userId ? t("accountBadge") : t("guestBadge")}
+                          </span>
                         </div>
                         <div className="whitespace-nowrap text-[11px] text-slate-500" dir="ltr">
                           {order.customer.phone}
@@ -356,6 +381,34 @@ export default function AdminOrdersPage() {
 
                       <td className="px-3 py-3 whitespace-nowrap">
                         <FormulaBadge formula={order.formula} />
+                        <div className="mt-1 flex flex-wrap items-center gap-1">
+                          {(order.cashPaymentMethod === "visa" ||
+                            order.advancePaymentMethod === "visa" ||
+                            order.internationalPayer?.method === "visa") && (
+                            <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
+                              Visa
+                            </span>
+                          )}
+                          {(order.cashPaymentMethod === "paypal" ||
+                            order.advancePaymentMethod === "paypal" ||
+                            order.internationalPayer?.method === "paypal") && (
+                            <span className="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-700">
+                              PayPal
+                            </span>
+                          )}
+                          {(order.cashPaymentMethod === "edahabia" ||
+                            order.advancePaymentMethod === "edahabia" ||
+                            Boolean(order.edahabiaPayer)) && (
+                            <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                              Edahabia
+                            </span>
+                          )}
+                          {order.currency === "EUR" && (
+                            <span className="rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">
+                              EUR (€)
+                            </span>
+                          )}
+                        </div>
                       </td>
 
                       <td className="px-3 py-3 whitespace-nowrap">
@@ -420,16 +473,6 @@ export default function AdminOrdersPage() {
                               className="rounded-lg bg-emerald-50 p-1.5 text-emerald-700 hover:bg-emerald-100 cursor-pointer"
                             >
                               <CheckCircle2 className="h-4 w-4" />
-                            </button>
-                          )}
-                          {order.status !== "annulee" && (
-                            <button
-                              type="button"
-                              title={t("cancel")}
-                              onClick={() => updateOrderStatus(order.id, "annulee")}
-                              className="rounded-lg bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100 cursor-pointer"
-                            >
-                              <XCircle className="h-4 w-4" />
                             </button>
                           )}
                           <a

@@ -43,6 +43,8 @@ import {
   CheckoutAccountBanner,
   useCheckoutAccountPrefill,
 } from "./CheckoutAccountSection";
+import { WhatsAppIcon } from "@/components/ui/WhatsAppIcon";
+import { buildOrderHelpWhatsAppUrl } from "@/lib/whatsapp";
 import {
   convertDAToEUR,
   validatePhoneOrInternational,
@@ -79,6 +81,7 @@ export function FaciliteCheckoutClient() {
   const router = useRouter();
   const locale = useLocale() as AppLocale;
   const t = useTranslations("Checkout");
+  const tCommon = useTranslations("Common");
   const tConf = useTranslations("Confirmation");
   const { cart, clearFormula } = useStore();
 
@@ -828,6 +831,24 @@ export function FaciliteCheckoutClient() {
                     </strong>
                   </span>
                 </div>
+                <a
+                  href={buildOrderHelpWhatsAppUrl({
+                    locale,
+                    stage: "checkout_facilite",
+                    items: installmentItems.map((item) => ({
+                      name: localizeProduct(item.product, locale).name,
+                      quantity: item.quantity,
+                    })),
+                    totalLabel: formatLocalizedPriceDA(installmentTotalDA, locale),
+                    wilaya: localizeWilaya(wilaya, locale),
+                  })}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-1 flex w-full items-center justify-center gap-2 rounded-xl border border-[#25D366]/45 bg-[#25D366]/[0.08] px-3.5 py-2.5 text-center text-xs font-bold text-[#0B1528] transition-colors hover:border-[#25D366] hover:bg-[#25D366]/15"
+                >
+                  <WhatsAppIcon className="h-4.5 w-4.5 shrink-0 text-[#25D366]" />
+                  <span>{tCommon("orderHelpWhatsappCta")}</span>
+                </a>
               </div>
             </aside>
           </form>

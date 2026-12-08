@@ -206,6 +206,7 @@ export interface AdminPromotion {
 
 export interface AdminCustomer {
   id: string;
+  authUserId?: string;
   fullName: string;
   phone: string;
   email?: string;

@@ -77,6 +77,11 @@ export const STORE_SOCIAL_LINKS = {
   facebookUrl: "https://www.facebook.com/share/1KjzvSYZqP/?mibextid=wwXIfr",
 };
 
+export const STORE_LOCATION = {
+  googleMapsUrl: "https://maps.app.goo.gl/QZPpdd8UsUqXetWh6?g_st=it",
+  googleMapsEmbedQuery: "VPWX+25J Bouzred hocin rue 84, Annaba",
+};
+
 export function formatWilayaShort(wilaya: string): string {
   return wilaya.replace(/\s*\([^)]*\)\s*/g, "").trim();
 }

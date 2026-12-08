@@ -28,7 +28,6 @@ import {
 } from "lucide-react";
 import { useAdmin } from "@/lib/admin/AdminContext";
 import { useAdminI18n } from "@/lib/admin/AdminI18nContext";
-import { LOCALE_METADATA, locales, type AppLocale } from "@/i18n/routing";
 import { formatLocalizedPriceDA, localizeProduct } from "@/lib/i18n/localize";
 import { getStockLevel } from "@/lib/admin/utils";
 
@@ -55,13 +54,15 @@ export function AdminShell({
   const router = useRouter();
   const t = useTranslations("Admin");
   const tShell = useTranslations("Admin.shell");
-  const { adminLocale, setAdminLocale } = useAdminI18n();
+  const tSupa = useTranslations("Admin.supabase");
+  const { adminLocale } = useAdminI18n();
   const {
     signOut,
     orders,
     products,
     customers,
     notifications,
+    supabaseStatus,
     toastMessage,
     clearToast,
   } = useAdmin();
@@ -129,6 +130,7 @@ export function AdminShell({
           (o) =>
             o.reference.toLowerCase().includes(q) ||
             o.customer.fullName.toLowerCase().includes(q) ||
+            (o.customer.email ?? "").toLowerCase().includes(q) ||
             o.customer.phone.toLowerCase().includes(q) ||
             o.customer.wilaya.toLowerCase().includes(q)
         )
@@ -148,6 +150,7 @@ export function AdminShell({
         .filter(
           (c) =>
             c.fullName.toLowerCase().includes(q) ||
+            (c.email ?? "").toLowerCase().includes(q) ||
             c.phone.toLowerCase().includes(q)
         )
         .slice(0, 3),
@@ -165,24 +168,40 @@ export function AdminShell({
   const renderSidebarContent = (isMobile = false) => {
     const isCompact = collapsed && !isMobile;
     return (
-      <div className="flex h-full flex-col bg-[#0B1528] text-slate-300">
+      <div className="relative flex h-full flex-col bg-gradient-to-b from-[#081326] via-[#0B1B31] to-[#081326] text-slate-300">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-emerald-400/80 to-transparent"
+        />
         {/* Logo + toggle */}
         <div
           className={`flex h-16 items-center border-b border-white/10 px-3.5 ${
-            isCompact ? "justify-center" : "justify-between gap-2"
+            isCompact ? "justify-center gap-1" : "justify-between gap-2"
           }`}
         >
-          {!isCompact && (
-            <Link href="/admin" className="flex items-center gap-2 min-w-0">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white p-1 shadow-xs">
+          {isCompact ? (
+            <Link
+              href="/admin"
+              title="Électroménager Monde"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white p-1 shadow-xs"
+            >
+              <img
+                src="https://ik.imagekit.io/vcnui50e1l/images/logo-em.png"
+                alt="Électroménager Monde"
+                className="h-full w-auto object-contain"
+              />
+            </Link>
+          ) : (
+            <Link href="/admin" className="flex items-center gap-2.5 min-w-0 group">
+              <div className="flex h-9 shrink-0 items-center justify-center rounded-xl bg-white px-2 py-1 shadow-xs transition-transform duration-200 group-hover:scale-105">
                 <img
                   src="https://ik.imagekit.io/vcnui50e1l/images/logo-em.png"
                   alt="Électroménager Monde"
-                  className="h-full w-auto object-contain"
+                  className="h-7 w-auto object-contain"
                 />
               </div>
               <div className="min-w-0">
-                <p className="truncate text-[13px] font-extrabold text-white leading-tight" dir="ltr">
+                <p className="truncate text-[14px] font-extrabold tracking-tight text-white leading-tight" dir="ltr">
                   Électroménager<span className="text-emerald-400">Monde</span>
                 </p>
                 <p className="truncate text-[9px] font-semibold uppercase tracking-wider text-emerald-400/90">
@@ -434,35 +453,56 @@ export function AdminShell({
           </div>
 
           {/* Actions Header droite */}
-          <div className="flex items-center gap-2 sm:gap-3">
-            {/* Sélecteur de langue Admin */}
-            <div
-              role="group"
-              aria-label={t("language")}
-              className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 p-0.5"
+          <div className="flex items-center gap-2 sm:gap-2.5">
+            {/* Statut synchronisation base de données */}
+            <Link
+              href="/admin/parametres"
+              title={
+                supabaseStatus === "connected"
+                  ? tSupa("connected")
+                  : supabaseStatus === "schema_missing"
+                    ? tSupa("schemaMissing")
+                    : supabaseStatus === "connecting"
+                      ? tSupa("connecting")
+                      : tSupa("offline")
+              }
+              className={`hidden xl:inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
+                supabaseStatus === "connected"
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                  : supabaseStatus === "schema_missing"
+                    ? "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                    : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+              }`}
             >
-              {locales.map((loc: AppLocale) => {
-                const active = adminLocale === loc;
-                const meta = LOCALE_METADATA[loc];
-                return (
-                  <button
-                    key={loc}
-                    type="button"
-                    onClick={() => setAdminLocale(loc)}
-                    aria-pressed={active}
-                    title={meta.nativeName}
-                    className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
-                      active
-                        ? "bg-[#0B1528] text-white shadow-2xs"
-                        : "text-slate-600 hover:text-[#0B1528]"
-                    }`}
-                  >
-                    <span>{meta.flag}</span>
-                    <span className="hidden sm:inline uppercase">{loc}</span>
-                  </button>
-                );
-              })}
-            </div>
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  supabaseStatus === "connected"
+                    ? "bg-emerald-500"
+                    : supabaseStatus === "schema_missing"
+                      ? "bg-amber-500"
+                      : "bg-slate-400"
+                }`}
+              />
+              <span>
+                {supabaseStatus === "connected"
+                  ? tSupa("connected")
+                  : supabaseStatus === "schema_missing"
+                    ? tSupa("schemaMissing")
+                    : supabaseStatus === "connecting"
+                      ? tSupa("connecting")
+                      : tSupa("offline")}
+              </span>
+            </Link>
+
+            <Link
+              href={`/${adminLocale}`}
+              target="_blank"
+              title={tShell("openPublicStore")}
+              className="hidden md:inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-[#0B1528] transition-colors hover:border-emerald-300 hover:bg-emerald-50/60"
+            >
+              <ExternalLink className="h-3.5 w-3.5 text-emerald-600 rtl:-scale-x-100" />
+              <span>{t("viewStorefront")}</span>
+            </Link>
 
             {/* Notifications */}
             <div ref={notifRef} className="relative">

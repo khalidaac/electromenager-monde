@@ -14,7 +14,6 @@ import {
   Headphones,
   Info,
   MapPin,
-  MessageCircle,
   PackageCheck,
   Phone,
   ShieldCheck,
@@ -50,6 +49,8 @@ import {
   CheckoutAccountBanner,
   useCheckoutAccountPrefill,
 } from "./CheckoutAccountSection";
+import { WhatsAppIcon } from "@/components/ui/WhatsAppIcon";
+import { buildOrderHelpWhatsAppUrl } from "@/lib/whatsapp";
 import {
   convertDAToEUR,
   isEuroPaymentMethod,
@@ -90,6 +91,7 @@ export function CashCheckoutClient() {
   const router = useRouter();
   const locale = useLocale() as AppLocale;
   const t = useTranslations("Checkout");
+  const tCommon = useTranslations("Common");
   const tConf = useTranslations("Confirmation");
   const tCart = useTranslations("Cart");
   const { cart, clearFormula } = useStore();
@@ -1148,8 +1150,8 @@ export function CashCheckoutClient() {
                 </ul>
               </div>
 
-              {/* Carte sombre Aide WhatsApp */}
-              <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#0B1528] p-4 text-white shadow-xs">
+              {/* Carte Aide WhatsApp */}
+              <div className="space-y-3 rounded-2xl bg-[#0B1528] p-4 text-white shadow-xs">
                 <div>
                   <p className="text-xs font-extrabold">{t("needHelpTitle")}</p>
                   <p className="mt-0.5 text-[11px] text-slate-300">
@@ -1157,13 +1159,22 @@ export function CashCheckoutClient() {
                   </p>
                 </div>
                 <a
-                  href={BARIDIMOB_OFFICIAL_ACCOUNT.whatsappHref}
+                  href={buildOrderHelpWhatsAppUrl({
+                    locale,
+                    stage: "checkout_cash",
+                    items: cashItems.map((item) => ({
+                      name: localizeProduct(item.product, locale).name,
+                      quantity: item.quantity,
+                    })),
+                    totalLabel: formatLocalizedPriceDA(cashTotalDA, locale),
+                    wilaya: localizeWilaya(wilaya, locale),
+                  })}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-500 transition-colors"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] px-3.5 py-2.5 text-center text-xs font-bold text-white transition-colors hover:bg-[#1EBE5D]"
                 >
-                  <MessageCircle className="h-4 w-4" />
-                  <span>{t("whatsappLabel")}</span>
+                  <WhatsAppIcon className="h-4.5 w-4.5 shrink-0" />
+                  <span>{tCommon("orderHelpWhatsappCta")}</span>
                 </a>
               </div>
             </aside>

@@ -9,9 +9,10 @@ import {
   MessageCircle,
   Headphones,
   ChevronRight,
+  ExternalLink,
 } from "lucide-react";
 import { Link } from "@/i18n/navigation";
-import { STORE_SOCIAL_LINKS } from "@/data/wilayas";
+import { STORE_LOCATION, STORE_SOCIAL_LINKS } from "@/data/wilayas";
 import { Logo } from "./Logo";
 
 export function Footer() {
@@ -30,7 +31,18 @@ export function Footer() {
             <ul className="space-y-3 text-sm">
               <li className="flex items-start gap-2.5 text-slate-300">
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-                <span>{t("address")}</span>
+                <div className="space-y-1">
+                  <span className="block">{t("address")}</span>
+                  <a
+                    href={STORE_LOCATION.googleMapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-emerald-400 hover:text-emerald-300 hover:underline transition-colors"
+                  >
+                    <span>{t("viewOnMaps")}</span>
+                    <ExternalLink className="h-3 w-3 shrink-0" />
+                  </a>
+                </div>
               </li>
               <li className="flex items-center gap-2.5 text-slate-300">
                 <Phone className="h-4 w-4 shrink-0 text-emerald-400" />
@@ -190,8 +202,47 @@ export function Footer() {
           </div>
         </div>
 
+        {/* Moyens de paiement acceptés */}
+        <div className="mt-10 flex flex-col items-start justify-between gap-4 border-t border-white/10 pt-6 sm:flex-row sm:items-center">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+            {t("acceptedPayments")}
+          </h3>
+          <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+            {[
+              {
+                id: "baridimob",
+                src: "/images/baridimob.jpg",
+                alt: "BaridiMob",
+              },
+              {
+                id: "edahabia",
+                src: "/images/cib-edahabia.png",
+                alt: "Edahabia (Algérie Poste)",
+              },
+              {
+                id: "paypal",
+                src: "/images/paypal.png",
+                alt: "PayPal",
+              },
+              {
+                id: "visa",
+                src: "/images/visa.png",
+                alt: "Visa",
+              },
+            ].map((method) => (
+              <img
+                key={method.id}
+                src={method.src}
+                alt={method.alt}
+                className="h-9 w-auto rounded-md object-contain sm:h-10"
+                loading="lazy"
+              />
+            ))}
+          </div>
+        </div>
+
         {/* Barre inférieure */}
-        <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-6 text-xs text-slate-400 sm:flex-row">
+        <div className="mt-6 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-6 text-xs text-slate-400 sm:flex-row">
           <p>{t("copyright", { year: new Date().getFullYear() })}</p>
           <div className="flex flex-wrap items-center gap-4">
             <span>{t("codLabel")}</span>

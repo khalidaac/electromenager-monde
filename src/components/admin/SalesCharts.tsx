@@ -29,7 +29,12 @@ export function SalesCharts({ orders }: SalesChartsProps) {
   // Série temporelle basée sur les commandes réelles/démo groupées par jour
   const series = useMemo(() => {
     const daysCount = period === "7j" ? 7 : 12;
-    const referenceDate = new Date("2026-11-26T12:00:00Z");
+    const latestOrderMs = activeOrders.reduce((maxMs, o) => {
+      const ts = new Date(o.createdAtISO).getTime();
+      return Number.isFinite(ts) && ts > maxMs ? ts : maxMs;
+    }, 0);
+    const nowMs = Date.now();
+    const referenceDate = new Date(Math.max(nowMs, latestOrderMs || 0));
     const buckets: { label: string; revenueDA: number; count: number }[] = [];
 
     for (let i = daysCount - 1; i >= 0; i--) {

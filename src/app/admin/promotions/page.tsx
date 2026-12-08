@@ -14,6 +14,8 @@ import {
   localizePromotion,
 } from "@/lib/i18n/localize";
 import { PROMO_CATEGORIES, type PromoCategoryKey } from "@/data/promotions";
+import { resolveProductWarranty } from "@/data/warranty";
+import { slugifyFR } from "@/lib/admin/utils";
 import type { LocalizedEntityContent } from "@/types/ecommerce";
 
 export default function AdminPromotionsPage() {
@@ -141,6 +143,17 @@ export default function AdminPromotionsPage() {
           }
         : undefined;
 
+    const linkedProduct = productId
+      ? products.find((p) => p.id === productId)
+      : undefined;
+    const warrantyInfo = resolveProductWarranty(
+      linkedProduct ?? {
+        brand: brand.trim(),
+        brandSlug: slugifyFR(brand.trim()),
+      },
+      "fr"
+    );
+
     const payload = {
       title: title.trim(),
       brand: brand.trim().toUpperCase(),
@@ -152,7 +165,11 @@ export default function AdminPromotionsPage() {
       discountPercent,
       stockLabel: "En stock",
       image: image.trim() || "https://ik.imagekit.io/vcnui50e1l/images/cat-fridge.png",
-      highlights: [`-${discountPercent}% immédiat`, "Garantie 24 mois", "Livraison 58 Wilayas"],
+      highlights: [
+        `-${discountPercent}% immédiat`,
+        warrantyInfo.badgeLabel,
+        "Livraison 58 Wilayas",
+      ],
       startsAt,
       endsAt,
       active,

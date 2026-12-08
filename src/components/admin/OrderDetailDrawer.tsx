@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import {
   CheckCircle2,
   CreditCard,
+  Mail,
   MapPin,
   MessageCircle,
   Package,
@@ -13,6 +14,7 @@ import {
   Save,
   Trash2,
   User,
+  UserCheck,
   X,
   XCircle,
 } from "lucide-react";
@@ -193,9 +195,21 @@ export function OrderDetailDrawer({ order, onClose }: OrderDetailDrawerProps) {
           {/* Client & Livraison */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="rounded-2xl border border-slate-200 p-4 space-y-2">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
-                <User className="h-3.5 w-3.5 text-emerald-600" />
-                {t("clientLabel")}
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
+                  <User className="h-3.5 w-3.5 text-emerald-600" />
+                  {t("clientLabel")}
+                </div>
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                    order.userId
+                      ? "border border-emerald-200 bg-emerald-50 text-emerald-700"
+                      : "bg-slate-100 text-slate-600"
+                  }`}
+                >
+                  {order.userId && <UserCheck className="h-3 w-3" />}
+                  {order.userId ? t("accountCustomerBadge") : t("guestCustomerBadge")}
+                </span>
               </div>
               <p className="text-sm font-extrabold text-[#0B1528]">
                 {order.customer.fullName}
@@ -208,6 +222,16 @@ export function OrderDetailDrawer({ order, onClose }: OrderDetailDrawerProps) {
                 <Phone className="h-3.5 w-3.5" />
                 {order.customer.phone}
               </a>
+              {order.customer.email && (
+                <a
+                  href={`mailto:${order.customer.email}`}
+                  dir="ltr"
+                  className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#0B1528]"
+                >
+                  <Mail className="h-3.5 w-3.5 text-emerald-600" />
+                  <span className="truncate">{order.customer.email}</span>
+                </a>
+              )}
             </div>
 
             <div className="rounded-2xl border border-slate-200 p-4 space-y-1.5">
@@ -305,6 +329,52 @@ export function OrderDetailDrawer({ order, onClose }: OrderDetailDrawerProps) {
                   RIP : {order.baridimobPayer.senderRip}
                   {order.baridimobPayer.transactionRef
                     ? ` • Ref : ${order.baridimobPayer.transactionRef}`
+                    : ""}
+                </p>
+              </div>
+            )}
+
+            {order.edahabiaPayer && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3 text-xs space-y-1">
+                <p className="font-bold text-amber-900">
+                  {t("edahabiaSenderTitle")}
+                </p>
+                <p className="text-amber-800">
+                  {t("holderPrefix")} <strong>{order.edahabiaPayer.holderName}</strong> •{" "}
+                  {t("phonePrefix")}{" "}
+                  <strong dir="ltr">{order.edahabiaPayer.phone}</strong>
+                </p>
+                <p className="font-mono text-amber-900" dir="ltr">
+                  {t("cardLast4Prefix")} •••• {order.edahabiaPayer.cardLast4}
+                  {order.edahabiaPayer.transactionRef
+                    ? ` • Ref : ${order.edahabiaPayer.transactionRef}`
+                    : ""}
+                </p>
+              </div>
+            )}
+
+            {order.internationalPayer && (
+              <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3 text-xs space-y-1">
+                <p className="font-bold text-sky-900">
+                  {t("internationalSenderTitle", {
+                    method:
+                      order.internationalPayer.method === "paypal" ? "PayPal" : "Visa",
+                  })}
+                </p>
+                <p className="text-sky-800">
+                  {t("holderPrefix")} <strong>{order.internationalPayer.holderName}</strong> •{" "}
+                  {t("emailPrefix")}{" "}
+                  <strong dir="ltr">{order.internationalPayer.email}</strong>
+                </p>
+                <p className="font-mono text-sky-900" dir="ltr">
+                  {order.internationalPayer.cardLast4
+                    ? `${t("cardLast4Prefix")} •••• ${order.internationalPayer.cardLast4}`
+                    : ""}
+                  {order.internationalPayer.cardLast4 && order.internationalPayer.transactionRef
+                    ? " • "
+                    : ""}
+                  {order.internationalPayer.transactionRef
+                    ? `Ref : ${order.internationalPayer.transactionRef}`
                     : ""}
                 </p>
               </div>

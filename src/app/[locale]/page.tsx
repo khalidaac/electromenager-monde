@@ -10,6 +10,7 @@ import { BrandsSection } from "@/components/home/BrandsSection";
 import { PaymentOptionsSection } from "@/components/home/PaymentOptionsSection";
 import { PromotionsSection } from "@/components/home/PromotionsSection";
 import { WhyChooseUsSection } from "@/components/home/WhyChooseUsSection";
+import { StoreLocationSection } from "@/components/home/StoreLocationSection";
 import { CartDrawer } from "@/components/cart/CartDrawer";
 import { FavoritesDrawer } from "@/components/cart/FavoritesDrawer";
 import { Toast } from "@/components/ui/Toast";
@@ -38,6 +39,7 @@ export default async function HomePage({
         <PaymentOptionsSection />
         <PromotionsSection />
         <WhyChooseUsSection />
+        <StoreLocationSection />
       </main>
 
       <Footer />

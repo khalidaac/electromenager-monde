@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
+  Mail,
   MapPin,
   MessageCircle,
   Phone,
@@ -12,6 +13,7 @@ import {
   ShoppingBag,
   Trash2,
   User,
+  UserCheck,
   X,
 } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
@@ -31,6 +33,7 @@ import { DEFAULT_WILAYA, WILAYAS_ALGERIE } from "@/data/wilayas";
 interface EnrichedCustomer extends AdminCustomer {
   orders: AdminOrder[];
   totalSpentDA: number;
+  hasAccount: boolean;
 }
 
 export default function AdminClientsPage() {
@@ -40,6 +43,7 @@ export default function AdminClientsPage() {
   const tCommon = useTranslations("Admin.common");
 
   const [search, setSearch] = useState("");
+  const [accountFilter, setAccountFilter] = useState<"all" | "account" | "guest">("all");
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
 
@@ -59,26 +63,34 @@ export default function AdminClientsPage() {
     const normalizePhone = (p: string) => p.replace(/\s+/g, "");
     return customers.map((c) => {
       const custOrders = orders.filter(
-        (o) => normalizePhone(o.customer.phone) === normalizePhone(c.phone)
+        (o) =>
+          (c.id && o.customerId === c.id) ||
+          (c.authUserId && o.userId === c.authUserId) ||
+          normalizePhone(o.customer.phone) === normalizePhone(c.phone)
       );
       const totalSpentDA = custOrders
         .filter((o) => o.status !== "annulee")
         .reduce((s, o) => s + o.totalDA, 0);
-      return { ...c, orders: custOrders, totalSpentDA };
+      const hasAccount = Boolean(c.authUserId || custOrders.some((o) => Boolean(o.userId)));
+      return { ...c, orders: custOrders, totalSpentDA, hasAccount };
     });
   }, [customers, orders]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return enrichedCustomers;
-    return enrichedCustomers.filter(
-      (c) =>
+    return enrichedCustomers.filter((c) => {
+      if (accountFilter === "account" && !c.hasAccount) return false;
+      if (accountFilter === "guest" && c.hasAccount) return false;
+      if (!q) return true;
+      return (
         c.fullName.toLowerCase().includes(q) ||
+        (c.email ?? "").toLowerCase().includes(q) ||
         c.phone.toLowerCase().includes(q) ||
         c.wilaya.toLowerCase().includes(q) ||
         c.commune.toLowerCase().includes(q)
-    );
-  }, [enrichedCustomers, search]);
+      );
+    });
+  }, [enrichedCustomers, search, accountFilter]);
 
   const selectedCustomer = useMemo(
     () => enrichedCustomers.find((c) => c.id === selectedCustomerId) ?? null,
@@ -131,9 +143,33 @@ export default function AdminClientsPage() {
             className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 ps-9 pe-3 text-xs sm:text-sm text-[#0B1528] focus:border-emerald-600 focus:bg-white focus:outline-none"
           />
         </div>
-        <span className="text-xs font-semibold text-slate-500">
-          {t("customersCount", { count: filtered.length })}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-xs font-bold">
+            {(
+              [
+                { key: "all", label: t("filterAll") },
+                { key: "account", label: t("filterAccount") },
+                { key: "guest", label: t("filterGuest") },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                onClick={() => setAccountFilter(opt.key)}
+                className={`rounded-lg px-2.5 py-1 transition-colors cursor-pointer ${
+                  accountFilter === opt.key
+                    ? "bg-[#0B1528] text-white shadow-2xs"
+                    : "text-slate-600 hover:text-[#0B1528]"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          <span className="text-xs font-semibold text-slate-500">
+            {t("customersCount", { count: filtered.length })}
+          </span>
+        </div>
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
@@ -152,11 +188,23 @@ export default function AdminClientsPage() {
                     {cust.fullName.charAt(0).toUpperCase()}
                   </div>
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-bold text-[#0B1528]">
-                      {cust.fullName}
-                    </p>
+                    <div className="flex items-center gap-1.5">
+                      <p className="truncate text-xs font-bold text-[#0B1528]">
+                        {cust.fullName}
+                      </p>
+                      <span
+                        className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-bold ${
+                          cust.hasAccount
+                            ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                            : "bg-slate-100 text-slate-600"
+                        }`}
+                      >
+                        {cust.hasAccount ? t("accountBadge") : t("guestBadge")}
+                      </span>
+                    </div>
                     <p className="text-[11px] font-semibold text-slate-600" dir="ltr">
                       {cust.phone}
+                      {cust.email ? ` • ${cust.email}` : ""}
                     </p>
                     <p className="truncate text-[11px] text-slate-400">
                       {localizeWilaya(cust.wilaya, adminLocale)} •{" "}
@@ -226,13 +274,29 @@ export default function AdminClientsPage() {
                           {cust.fullName.charAt(0).toUpperCase()}
                         </div>
                         <div>
-                          <div className="font-bold text-[#0B1528]">
-                            {cust.fullName}
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-bold text-[#0B1528]">
+                              {cust.fullName}
+                            </span>
+                            <span
+                              className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                cust.hasAccount
+                                  ? "border border-emerald-200 bg-emerald-50 text-emerald-700"
+                                  : "bg-slate-100 text-slate-600"
+                              }`}
+                            >
+                              {cust.hasAccount && <UserCheck className="h-2.5 w-2.5" />}
+                              {cust.hasAccount ? t("accountBadge") : t("guestBadge")}
+                            </span>
                           </div>
                           <div className="text-[11px] text-slate-400">
-                            {t("registeredOn", {
-                              date: formatLocalizedDate(cust.createdAtISO, adminLocale),
-                            })}
+                            {cust.email ? (
+                              <span dir="ltr">{cust.email}</span>
+                            ) : (
+                              t("registeredOn", {
+                                date: formatLocalizedDate(cust.createdAtISO, adminLocale),
+                              })
+                            )}
                           </div>
                         </div>
                       </div>
@@ -315,10 +379,27 @@ export default function AdminClientsPage() {
 
             <div className="flex-1 space-y-5 overflow-y-auto p-6 text-xs">
               <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-2">
-                <div className="flex items-center gap-2 font-bold text-[#0B1528]" dir="ltr">
-                  <Phone className="h-4 w-4 text-emerald-600" />
-                  {selectedCustomer.phone}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 font-bold text-[#0B1528]" dir="ltr">
+                    <Phone className="h-4 w-4 text-emerald-600" />
+                    {selectedCustomer.phone}
+                  </div>
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      selectedCustomer.hasAccount
+                        ? "border border-emerald-200 bg-emerald-50 text-emerald-700"
+                        : "bg-slate-200/70 text-slate-700"
+                    }`}
+                  >
+                    {selectedCustomer.hasAccount ? t("accountBadge") : t("guestBadge")}
+                  </span>
                 </div>
+                {selectedCustomer.email && (
+                  <div className="flex items-center gap-2 font-semibold text-slate-700" dir="ltr">
+                    <Mail className="h-4 w-4 text-emerald-600" />
+                    {selectedCustomer.email}
+                  </div>
+                )}
                 <div className="flex items-start gap-2 text-slate-600">
                   <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                   <span>

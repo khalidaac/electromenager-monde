@@ -25,7 +25,9 @@
     "clearFilter": "Réinitialiser",
     "required": "Requis",
     "wilayas58": "58 Wilayas",
-    "languageLabel": "Langue"
+    "languageLabel": "Langue",
+    "whatsappFloatingTooltip": "Besoin d'aide ? Contactez-nous sur WhatsApp",
+    "orderHelpWhatsappCta": "Besoin d'aide pour votre commande ? Contactez-nous sur WhatsApp"
   },
   "Metadata": {
     "homeTitle": "Électroménager Monde | L'Électroménager de référence en Algérie",
@@ -209,7 +211,16 @@
     "algeria58": "Algérie — 58 Wilayas",
     "followUs": "Suivez-nous",
     "instagramLabel": "Instagram",
-    "facebookLabel": "Facebook"
+    "facebookLabel": "Facebook",
+    "viewOnMaps": "Voir sur Google Maps",
+    "acceptedPayments": "Moyens de paiement acceptés"
+  },
+  "StoreLocation": {
+    "eyebrow": "Localisation",
+    "title": "Nous trouver",
+    "subtitle": "Rendez-vous dans notre showroom pour découvrir nos appareils et bénéficier des conseils de notre équipe.",
+    "ctaLabel": "Voir sur Google Maps",
+    "mapTitle": "Localisation Électroménager Monde sur Google Maps"
   },
   "ProductCard": {
     "ratingAria": "Note {rating} sur 5",
@@ -392,7 +403,8 @@
     "deliveryDetailsTitle": "Livraison sécurisée 58 Wilayas",
     "deliveryDetailsBody": "Livraison à domicile ou en point relais dans les 58 wilayas d'Algérie avec vérification du colis avant paiement.",
     "skuLabel": "Référence / SKU",
-    "addedToast": "Produit ajouté à votre panier"
+    "addedToast": "Produit ajouté à votre panier",
+    "productWhatsappQuestion": "Une question sur ce produit ? Contactez-nous sur WhatsApp"
   },
   "Checkout": {
     "fullName": "Nom complet",
@@ -925,7 +937,11 @@
       "outOfStock": "Rupture",
       "remainingUnits": "{count} restants",
       "topWilayas": "Top Wilayas (Commandes)",
-      "ordersCount": "{count, plural, one {# commande} other {# commandes}}"
+      "ordersCount": "{count, plural, one {# commande} other {# commandes}}",
+      "storeSyncTitle": "Cohérence boutique en ligne",
+      "localCatalogCount": "{count} locaux (Garantie 24 mois)",
+      "importedCatalogCount": "{count} importés (Garantie 24h marche)",
+      "accountOrdersCount": "{accounts} avec compte • {guests} invité(s)"
     },
     "orders": "Commandes",
     "products": "Produits",
@@ -1086,8 +1102,12 @@
       "paid": "Payé",
       "remaining": "Reste à payer",
       "baridimobSenderTitle": "Informations émetteur BaridiMob :",
+      "edahabiaSenderTitle": "Informations carte Edahabia :",
+      "internationalSenderTitle": "Paiement international ({method}) :",
       "holderPrefix": "Titulaire :",
       "phonePrefix": "Tél :",
+      "emailPrefix": "E-mail :",
+      "cardLast4Prefix": "Carte :",
       "faciliteNotice": "Dossier Facilité 3 mois (0 % intérêt) — Mensualité estimée : {monthly}",
       "dueDatePrefix": " • Échéance max : {date}",
       "amountCollectedDA": "Montant encaissé (DA)",
@@ -1107,7 +1127,9 @@
       "internalNote": "Note interne back-office",
       "internalNotePlaceholder": "Ajouter une note de suivi (livreur, vérification BaridiMob, rappel client...)",
       "deleteConfirm": "Supprimer la commande {ref} ?",
-      "saveNote": "Enregistrer la note"
+      "saveNote": "Enregistrer la note",
+      "accountCustomerBadge": "Compte client",
+      "guestCustomerBadge": "Invité"
     },
     "uploadField": {
       "optional": "(optionnel)",
@@ -1184,7 +1206,12 @@
       "cancel": "Annuler",
       "whatsapp": "Contacter sur WhatsApp",
       "print": "Imprimer facture",
-      "viewDetails": "Voir détails"
+      "viewDetails": "Voir détails",
+      "allCustomerTypes": "Tous les clients",
+      "filterAccount": "Avec compte client",
+      "filterGuest": "Commandes invitées",
+      "accountBadge": "Compte",
+      "guestBadge": "Invité"
     },
     "productsPage": {
       "title": "Catalogue produits",
@@ -1268,7 +1295,9 @@
       "officialDistBadge": "Badge Distributeur Officiel",
       "deleteConfirm": "Supprimer la marque « {name} » ?",
       "originLabel": "Origine de la marque",
-      "warrantyImported24h": "Garantie de marche : 24 heures"
+      "warrantyImported24h": "Garantie de marche : 24 heures",
+      "originLocalOption": "Locale • Garantie 24 mois",
+      "originImportedOption": "Importée • Garantie de marche 24 heures"
     },
     "clientsPage": {
       "title": "Gestion des clients",
@@ -1295,7 +1324,12 @@
       "communeLabel": "Commune",
       "addressLabel": "Adresse",
       "notesLabel": "Notes",
-      "deleteConfirm": "Supprimer le client « {name} » ?"
+      "deleteConfirm": "Supprimer le client « {name} » ?",
+      "filterAll": "Tous",
+      "filterAccount": "Avec compte",
+      "filterGuest": "Invités",
+      "accountBadge": "Compte client",
+      "guestBadge": "Invité"
     },
     "promotionsPage": {
       "title": "Promotions & Réductions",
@@ -1350,24 +1384,32 @@
     },
     "paymentsPage": {
       "title": "Suivi des paiements",
-      "subtitle": "Cash à la livraison, virements BaridiMob, avances encaissées et échéanciers Facilité 3 mois.",
+      "subtitle": "Cash à la livraison, BaridiMob, Edahabia, Visa, PayPal (€) et échéanciers Facilité 3 mois.",
       "kpiCollected": "Montant total encaissé",
       "outOfTotal": "sur {amount}",
       "kpiRemaining": "Solde restant à percevoir",
       "deliveriesAndPlans": "livraisons + facilités",
-      "kpiBaridimob": "Opérations BaridiMob",
+      "kpiBaridimob": "BaridiMob & Edahabia",
       "ripSub": "RIP : {rip}",
+      "kpiInternational": "Visa & PayPal (EUR)",
+      "internationalSub": "{amount} encaissés / facturés",
       "kpiFacilite": "Encours Facilité 3 mois",
       "zeroInterest": "0 % intérêt",
       "tabAll": "Toutes formules",
-      "tabF1": "Formule 1 — Cash / BaridiMob",
+      "tabF1": "Formule 1 — Cash / En ligne",
       "tabF2": "Formule 2 — Avance",
       "tabF3": "Formule 3 — Facilité 3 mois",
+      "allChannels": "Tous moyens (COD, BaridiMob, Edahabia, Visa, PayPal)",
+      "channelVisa": "Carte Visa (€)",
+      "channelPaypal": "PayPal (€)",
+      "channelEdahabia": "Carte Edahabia",
+      "channelBaridimob": "BaridiMob / CCP",
+      "channelCod": "Cash à la livraison (COD)",
       "allPayStatuses": "Tous statuts paiement",
       "colRefDate": "Réf. / Date",
       "colClient": "Client",
       "colFormulaChannel": "Formule & Canal",
-      "colBaridiRef": "Réf. BaridiMob / RIP",
+      "colBaridiRef": "Référence / Émetteur (BaridiMob, Edahabia, Visa, PayPal)",
       "colAmounts": "Total / Payé / Reste",
       "colStatus": "Statut",
       "colActions": "Actions",
@@ -1415,7 +1457,10 @@
       "importJson": "Importer sauvegarde JSON",
       "importError": "Le fichier JSON sélectionné n'est pas une sauvegarde valide.",
       "resetDemoBtn": "Réinitialiser données démo",
-      "resetDemoConfirm": "Réinitialiser toutes les données administratives locales aux valeurs par défaut (les commandes réelles capturées depuis la boutique seront conservées) ?"
+      "resetDemoConfirm": "Réinitialiser toutes les données administratives locales aux valeurs par défaut (les commandes réelles capturées depuis la boutique seront conservées) ?",
+      "warrantyPolicyTitle": "Règles de garantie en vigueur sur la boutique",
+      "socialChannelsTitle": "Canaux & Réseaux sociaux officiels du site",
+      "socialChannelsDesc": "Liens publics actifs dans le pied de page et l'espace client de la boutique."
     }
   },
   "Account": {

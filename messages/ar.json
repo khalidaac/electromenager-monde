@@ -25,7 +25,9 @@
     "clearFilter": "إعادة ضبط",
     "required": "مطلوب",
     "wilayas58": "58 ولاية",
-    "languageLabel": "اللغة"
+    "languageLabel": "اللغة",
+    "whatsappFloatingTooltip": "هل تحتاج إلى مساعدة؟ تواصل معنا عبر واتساب",
+    "orderHelpWhatsappCta": "هل تحتاج إلى مساعدة بخصوص طلبك؟ تواصل معنا عبر واتساب"
   },
   "Metadata": {
     "homeTitle": "إلكتروميناجي موند | الأجهزة الكهرومنزلية الموثوقة في الجزائر",
@@ -209,7 +211,16 @@
     "algeria58": "الجزائر — 58 ولاية",
     "followUs": "تابعونا",
     "instagramLabel": "إنستغرام",
-    "facebookLabel": "فيسبوك"
+    "facebookLabel": "فيسبوك",
+    "viewOnMaps": "عرض على خرائط جوجل",
+    "acceptedPayments": "وسائل الدفع المقبولة"
+  },
+  "StoreLocation": {
+    "eyebrow": "الموقع",
+    "title": "موقعنا",
+    "subtitle": "زوروا معرضنا لاكتشاف أجهزتنا عن قرب والحصول على نصائح فريقنا المختص.",
+    "ctaLabel": "عرض على خرائط جوجل",
+    "mapTitle": "موقع إلكتروميناجي موند على خرائط جوجل"
   },
   "ProductCard": {
     "ratingAria": "تقييم {rating} من 5",
@@ -392,7 +403,8 @@
     "deliveryDetailsTitle": "توصيل آمن إلى 58 ولاية",
     "deliveryDetailsBody": "توصيل إلى المنزل أو نقطة الاستلام في كل الولايات مع معاينة الطرد قبل الدفع.",
     "skuLabel": "المرجع / SKU",
-    "addedToast": "تمت إضافة المنتج إلى سلتك"
+    "addedToast": "تمت إضافة المنتج إلى سلتك",
+    "productWhatsappQuestion": "هل لديك سؤال حول هذا المنتج؟ تواصل معنا عبر واتساب"
   },
   "Checkout": {
     "fullName": "الاسم الكامل",
@@ -925,7 +937,11 @@
       "outOfStock": "نفاد المخزون",
       "remainingUnits": "بقي {count}",
       "topWilayas": "أكثر الولايات طلباً",
-      "ordersCount": "{count} طلبيات"
+      "ordersCount": "{count} طلبيات",
+      "storeSyncTitle": "تناسق المتجر الإلكتروني",
+      "localCatalogCount": "{count} محلي (ضمان 24 شهراً)",
+      "importedCatalogCount": "{count} مستورد (ضمان تشغيل 24 ساعة)",
+      "accountOrdersCount": "{accounts} بحساب • {guests} زائر"
     },
     "orders": "الطلبيات",
     "products": "المنتجات",
@@ -1086,8 +1102,12 @@
       "paid": "المدفوع",
       "remaining": "المتبقي",
       "baridimobSenderTitle": "بيانات المرسل عبر بريدي موب:",
+      "edahabiaSenderTitle": "بيانات بطاقة الذهبية:",
+      "internationalSenderTitle": "الدفع الدولي ({method}):",
       "holderPrefix": "صاحب الحساب:",
       "phonePrefix": "الهاتف:",
+      "emailPrefix": "البريد:",
+      "cardLast4Prefix": "البطاقة:",
       "faciliteNotice": "ملف تقسيط 3 أشهر (0% فوائد) — القسط الشهري التقديري: {monthly}",
       "dueDatePrefix": " • آخر أجل: {date}",
       "amountCollectedDA": "المبلغ المحصل (دج)",
@@ -1107,7 +1127,9 @@
       "internalNote": "ملاحظة داخلية للإدارة",
       "internalNotePlaceholder": "أضف ملاحظة متابعة (الموزع، التحقق من بريدي موب، الاتصال بالزبون...)",
       "deleteConfirm": "هل تريد حذف الطلبية {ref}؟",
-      "saveNote": "حفظ الملاحظة"
+      "saveNote": "حفظ الملاحظة",
+      "accountCustomerBadge": "حساب زبون",
+      "guestCustomerBadge": "زائر"
     },
     "uploadField": {
       "optional": "(اختياري)",
@@ -1184,7 +1206,12 @@
       "cancel": "إلغاء",
       "whatsapp": "مراسلة عبر واتساب",
       "print": "طباعة الفاتورة",
-      "viewDetails": "عرض التفاصيل"
+      "viewDetails": "عرض التفاصيل",
+      "allCustomerTypes": "كل الزبائن",
+      "filterAccount": "بحساب زبون",
+      "filterGuest": "طلبيات الزوار",
+      "accountBadge": "حساب",
+      "guestBadge": "زائر"
     },
     "productsPage": {
       "title": "كتالوج المنتجات",
@@ -1268,7 +1295,9 @@
       "officialDistBadge": "شارة الموزع الرسمي",
       "deleteConfirm": "هل تريد حذف العلامة « {name} »؟",
       "originLabel": "أصل العلامة",
-      "warrantyImported24h": "ضمان التشغيل: 24 ساعة"
+      "warrantyImported24h": "ضمان التشغيل: 24 ساعة",
+      "originLocalOption": "محلية • ضمان 24 شهراً",
+      "originImportedOption": "مستوردة • ضمان تشغيل 24 ساعة"
     },
     "clientsPage": {
       "title": "إدارة الزبائن",
@@ -1295,7 +1324,12 @@
       "communeLabel": "البلدية",
       "addressLabel": "العنوان",
       "notesLabel": "ملاحظات",
-      "deleteConfirm": "هل تريد حذف الزبون « {name} »؟"
+      "deleteConfirm": "هل تريد حذف الزبون « {name} »؟",
+      "filterAll": "الكل",
+      "filterAccount": "بحساب",
+      "filterGuest": "زوار",
+      "accountBadge": "حساب زبون",
+      "guestBadge": "زائر"
     },
     "promotionsPage": {
       "title": "العروض والتخفيضات",
@@ -1350,24 +1384,32 @@
     },
     "paymentsPage": {
       "title": "متابعة المدفوعات",
-      "subtitle": "الدفع عند الاستلام، تحويلات بريدي موب، التسبيقات المحصلة وأقساط 3 أشهر.",
+      "subtitle": "الدفع عند الاستلام، بريدي موب، الذهبية، فيزا، بايبال (€) وأقساط 3 أشهر.",
       "kpiCollected": "إجمالي المحصل",
       "outOfTotal": "من أصل {amount}",
       "kpiRemaining": "الرصيد المتبقي للتحصيل",
       "deliveriesAndPlans": "توصيلات + أقساط",
-      "kpiBaridimob": "عمليات بريدي موب",
+      "kpiBaridimob": "بريدي موب والذهبية",
       "ripSub": "RIP: {rip}",
+      "kpiInternational": "فيزا وبايبال (أورو)",
+      "internationalSub": "{amount} إجمالي المعاملات",
       "kpiFacilite": "مستحقات تقسيط 3 أشهر",
       "zeroInterest": "0% فوائد",
       "tabAll": "جميع الصيغ",
-      "tabF1": "الصيغة 1 — نقداً / بريدي موب",
+      "tabF1": "الصيغة 1 — نقداً / إلكتروني",
       "tabF2": "الصيغة 2 — تسبيق",
       "tabF3": "الصيغة 3 — تقسيط 3 أشهر",
+      "allChannels": "كل الوسائل (نقداً، بريدي موب، الذهبية، فيزا، بايبال)",
+      "channelVisa": "بطاقة فيزا (€)",
+      "channelPaypal": "بايبال (€)",
+      "channelEdahabia": "البطاقة الذهبية",
+      "channelBaridimob": "بريدي موب / CCP",
+      "channelCod": "الدفع عند الاستلام",
       "allPayStatuses": "كل حالات الدفع",
       "colRefDate": "المرجع / التاريخ",
       "colClient": "الزبون",
       "colFormulaChannel": "الصيغة والوسيلة",
-      "colBaridiRef": "مرجع بريدي موب / RIP",
+      "colBaridiRef": "المرجع / الدافع (بريدي موب، الذهبية، فيزا، بايبال)",
       "colAmounts": "الإجمالي / المدفوع / المتبقي",
       "colStatus": "الحالة",
       "colActions": "الإجراءات",
@@ -1415,7 +1457,10 @@
       "importJson": "استيراد نسخة احتياطية JSON",
       "importError": "ملف JSON المحدد ليس نسخة احتياطية صالحة.",
       "resetDemoBtn": "إعادة تعيين البيانات التجريبية",
-      "resetDemoConfirm": "إعادة تعيين جميع البيانات الإدارية المحلية للقيم الافتراضية (سيتم الاحتفاظ بالطلبيات الحقيقية القادمة من المتجر)؟"
+      "resetDemoConfirm": "إعادة تعيين جميع البيانات الإدارية المحلية للقيم الافتراضية (سيتم الاحتفاظ بالطلبيات الحقيقية القادمة من المتجر)؟",
+      "warrantyPolicyTitle": "سياسة الضمان المعتمدة حالياً في المتجر",
+      "socialChannelsTitle": "القنوات الرسمية ومواقع التواصل للمتجر",
+      "socialChannelsDesc": "الروابط العامة النشطة في تذييل الموقع ومساحة الزبون."
     }
   },
   "Account": {

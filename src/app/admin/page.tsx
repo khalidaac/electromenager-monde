@@ -7,11 +7,12 @@ import {
   AlertTriangle,
   ArrowRight,
   Banknote,
-  Boxes,
   Clock,
   Eye,
   Package,
+  ShieldCheck,
   ShoppingBag,
+  UserCheck,
   Users,
 } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
@@ -19,6 +20,7 @@ import { StatCard } from "@/components/admin/StatCard";
 import { SalesCharts } from "@/components/admin/SalesCharts";
 import { FormulaBadge, OrderStatusBadge, PaymentStatusBadge } from "@/components/admin/StatusBadge";
 import { OrderDetailDrawer } from "@/components/admin/OrderDetailDrawer";
+import { resolveProductWarranty } from "@/data/warranty";
 import { useAdmin } from "@/lib/admin/AdminContext";
 import { useAdminI18n } from "@/lib/admin/AdminI18nContext";
 import { getStockLevel } from "@/lib/admin/utils";
@@ -43,6 +45,10 @@ export default function AdminOverviewPage() {
     const remainingDA = activeOrders.reduce((s, o) => s + o.remainingDA, 0);
     const pendingCount = orders.filter((o) => o.status === "en_attente").length;
     const lowOrOutProducts = products.filter((p) => getStockLevel(p) !== "ok");
+    const accountOrders = orders.filter((o) => Boolean(o.userId)).length;
+    const guestOrders = Math.max(0, orders.length - accountOrders);
+    const localProducts = products.filter((p) => resolveProductWarranty(p).isLocal).length;
+    const importedProducts = Math.max(0, products.length - localProducts);
 
     return {
       revenueDA,
@@ -50,8 +56,12 @@ export default function AdminOverviewPage() {
       remainingDA,
       totalOrders: orders.length,
       pendingCount,
+      accountOrders,
+      guestOrders,
       totalCustomers: customers.length,
       totalProducts: products.length,
+      localProducts,
+      importedProducts,
       activePromos: promotions.filter((p) => p.active).length,
       lowOrOutProducts,
     };
@@ -255,14 +265,37 @@ export default function AdminOverviewPage() {
 
         {/* Colonne droite : Alertes Stock & Top Wilayas */}
         <div className="space-y-5 xl:col-span-4">
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs space-y-3">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="h-4.5 w-4.5 text-emerald-600" />
+              <h3 className="text-sm font-extrabold text-[#0B1528]">
+                {t("storeSyncTitle")}
+              </h3>
+            </div>
+            <div className="space-y-2 text-xs">
+              <div className="flex items-center justify-between rounded-xl border border-emerald-200/70 bg-emerald-50/70 px-3 py-2 font-semibold text-emerald-900">
+                <span>{t("localCatalogCount", { count: metrics.localProducts })}</span>
+              </div>
+              <div className="flex items-center justify-between rounded-xl border border-amber-200/70 bg-amber-50/70 px-3 py-2 font-semibold text-amber-900">
+                <span>{t("importedCatalogCount", { count: metrics.importedProducts })}</span>
+              </div>
+              <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-semibold text-[#0B1528]">
+                <UserCheck className="h-4 w-4 shrink-0 text-emerald-600" />
+                <span>
+                  {t("accountOrdersCount", {
+                    accounts: metrics.accountOrders,
+                    guests: metrics.guestOrders,
+                  })}
+                </span>
+              </div>
+            </div>
+          </div>
+
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Boxes className="h-4.5 w-4.5 text-rose-500" />
-                <h3 className="text-sm font-extrabold text-[#0B1528]">
-                  {t("stockAlerts")}
-                </h3>
-              </div>
+              <h3 className="text-sm font-extrabold text-[#0B1528]">
+                {t("stockAlerts")}
+              </h3>
               <Link
                 href="/admin/stocks"
                 className="text-xs font-bold text-emerald-600 hover:underline"

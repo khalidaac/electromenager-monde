@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   ClipboardList,
   Info,
-  MessageCircle,
   Minus,
   Plus,
   ShieldCheck,
@@ -21,8 +20,10 @@ import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { useStore } from "@/context/StoreContext";
 import { WarrantyBadge } from "@/components/ui/WarrantyBadge";
+import { WhatsAppIcon } from "@/components/ui/WhatsAppIcon";
 import { computeAdvanceDeposit } from "@/data/wilayas";
 import { formatLocalizedPriceDA, localizeProduct } from "@/lib/i18n/localize";
+import { buildOrderHelpWhatsAppUrl } from "@/lib/whatsapp";
 import type { CartItem, PurchaseFormula } from "@/types/ecommerce";
 
 export function CartPageClient() {
@@ -853,13 +854,21 @@ export function CartPageClient() {
                 </ul>
 
                 <a
-                  href="https://wa.me/213793722648"
+                  href={buildOrderHelpWhatsAppUrl({
+                    locale,
+                    stage: "cart",
+                    items: cart.map((item) => ({
+                      name: localizeProduct(item.product, locale).name,
+                      quantity: item.quantity,
+                    })),
+                    totalLabel: formatLocalizedPriceDA(cartTotalDA, locale),
+                  })}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 py-2.5 text-xs font-bold text-[#0B1528] transition-colors hover:border-emerald-500 hover:bg-emerald-50/50"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#25D366]/45 bg-[#25D366]/[0.08] px-3.5 py-2.5 text-center text-xs font-bold text-[#0B1528] transition-colors hover:border-[#25D366] hover:bg-[#25D366]/15"
                 >
-                  <MessageCircle className="h-4 w-4 text-emerald-600" />
-                  <span>{t("whatsappFormulaCta")}</span>
+                  <WhatsAppIcon className="h-4.5 w-4.5 shrink-0 text-[#25D366]" />
+                  <span>{tCommon("orderHelpWhatsappCta")}</span>
                 </a>
               </div>
 
@@ -1026,6 +1035,43 @@ export function CartPageClient() {
                 >
                   {t("modalConfirmBtn")}
                 </button>
+
+                <a
+                  href={buildOrderHelpWhatsAppUrl({
+                    locale,
+                    stage:
+                      checkoutFormula === 1
+                        ? "checkout_cash"
+                        : checkoutFormula === 2
+                          ? "checkout_advance"
+                          : "checkout_facilite",
+                    items: (
+                      checkoutFormula === 1
+                        ? cashItems
+                        : checkoutFormula === 2
+                          ? advanceItems
+                          : installmentItems
+                    ).map((item) => ({
+                      name: localizeProduct(item.product, locale).name,
+                      quantity: item.quantity,
+                    })),
+                    totalLabel: formatLocalizedPriceDA(
+                      checkoutFormula === 1
+                        ? cashTotal
+                        : checkoutFormula === 2
+                          ? advanceDepositTotal
+                          : installmentTotal,
+                      locale
+                    ),
+                    wilaya: customerWilaya,
+                  })}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#25D366]/45 bg-[#25D366]/[0.08] px-3 py-2.5 text-center text-xs font-bold text-[#0B1528] transition-colors hover:border-[#25D366] hover:bg-[#25D366]/15"
+                >
+                  <WhatsAppIcon className="h-4 w-4 shrink-0 text-[#25D366]" />
+                  <span>{tCommon("orderHelpWhatsappCta")}</span>
+                </a>
               </form>
             )}
           </div>

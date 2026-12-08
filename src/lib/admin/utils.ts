@@ -234,12 +234,15 @@ export function printOrderInvoice(order: AdminOrder, settings: AdminSettings): b
   </style>
 </head>
 <body>
-  <div class="header">
-    <div>
-      <h1 class="brand-title">${escapeHtml(settings.storeName)} <span class="brand-accent">Algérie</span></h1>
-      <p class="muted">${escapeHtml(settings.legalName)}</p>
-      <p class="muted">${escapeHtml(settings.address)}</p>
-      <p class="muted">Tél : ${escapeHtml(settings.phone)} • Email : ${escapeHtml(settings.email)}</p>
+  <div className="header">
+    <div style="display:flex;align-items:center;gap:14px;">
+      <img src="https://ik.imagekit.io/vcnui50e1l/images/logo-em.png" alt="Logo Électroménager Monde" style="height:48px;width:auto;object-fit:contain;" />
+      <div>
+        <h1 class="brand-title">${escapeHtml(settings.storeName)} <span class="brand-accent">Algérie</span></h1>
+        <p class="muted">${escapeHtml(settings.legalName)}</p>
+        <p class="muted">${escapeHtml(settings.address)}</p>
+        <p class="muted">Tél : ${escapeHtml(settings.phone)} • Email : ${escapeHtml(settings.email)}</p>
+      </div>
     </div>
     <div class="invoice-box">
       <div class="invoice-title">FACTURE N° ${escapeHtml(order.reference)}</div>
@@ -253,6 +256,7 @@ export function printOrderInvoice(order: AdminOrder, settings: AdminSettings): b
       <h4>Client &amp; Livraison</h4>
       <p><strong>${escapeHtml(order.customer.fullName)}</strong></p>
       <p>Téléphone : ${escapeHtml(order.customer.phone)}</p>
+      ${order.customer.email ? `<p>Email : ${escapeHtml(order.customer.email)}</p>` : ""}
       <p>Wilaya : ${escapeHtml(order.customer.wilaya)}</p>
       <p>Commune / Adresse : ${escapeHtml(order.customer.commune)} — ${escapeHtml(order.customer.address)}</p>
     </div>
@@ -262,6 +266,8 @@ export function printOrderInvoice(order: AdminOrder, settings: AdminSettings): b
       <p>Mode : ${escapeHtml(paymentMethodDetail)}</p>
       <p>Statut paiement : ${escapeHtml(PAYMENT_STATUS_META[order.paymentStatus].label)}</p>
       ${order.baridimobRef ? `<p>Réf. BaridiMob : ${escapeHtml(order.baridimobRef)}</p>` : ""}
+      ${order.edahabiaPayer ? `<p>Carte Edahabia : •••• ${escapeHtml(order.edahabiaPayer.cardLast4)} (${escapeHtml(order.edahabiaPayer.holderName)})</p>` : ""}
+      ${order.internationalPayer ? `<p>${order.internationalPayer.method === "paypal" ? "PayPal" : "Carte Visa"} : ${escapeHtml(order.internationalPayer.holderName)} (${escapeHtml(order.internationalPayer.email)})${order.internationalPayer.cardLast4 ? ` • •••• ${escapeHtml(order.internationalPayer.cardLast4)}` : ""}${order.internationalPayer.transactionRef ? ` • Réf : ${escapeHtml(order.internationalPayer.transactionRef)}` : ""}</p>` : ""}
     </div>
   </div>
 

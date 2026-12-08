@@ -6,7 +6,9 @@ import { Minus, Plus, ShoppingBag, Trash2, X, Truck, ArrowRight } from "lucide-r
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { useStore } from "@/context/StoreContext";
+import { WhatsAppIcon } from "@/components/ui/WhatsAppIcon";
 import { formatLocalizedPriceDA, localizeProduct } from "@/lib/i18n/localize";
+import { buildOrderHelpWhatsAppUrl } from "@/lib/whatsapp";
 
 export function CartDrawer() {
   const t = useTranslations("Cart");
@@ -244,6 +246,24 @@ export function CartDrawer() {
               <span>{t("pageTitle")}</span>
               <ArrowRight className="h-4 w-4 rtl:rotate-180" />
             </Link>
+
+            <a
+              href={buildOrderHelpWhatsAppUrl({
+                locale,
+                stage: "cart",
+                items: cart.map((item) => ({
+                  name: localizeProduct(item.product, locale).name,
+                  quantity: item.quantity,
+                })),
+                totalLabel: formatLocalizedPriceDA(cartTotalDA, locale),
+              })}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#25D366]/45 bg-[#25D366]/[0.08] px-3 py-2.5 text-center text-[11px] font-bold text-[#0B1528] transition-colors hover:border-[#25D366] hover:bg-[#25D366]/15"
+            >
+              <WhatsAppIcon className="h-4 w-4 shrink-0 text-[#25D366]" />
+              <span>{tCommon("orderHelpWhatsappCta")}</span>
+            </a>
           </div>
         )}
       </aside>

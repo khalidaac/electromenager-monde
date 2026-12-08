@@ -12,13 +12,12 @@ import {
 } from "lucide-react";
 import { useAdmin } from "@/lib/admin/AdminContext";
 import { useAdminI18n } from "@/lib/admin/AdminI18nContext";
-import { LOCALE_METADATA, locales, type AppLocale } from "@/i18n/routing";
 import { DEMO_ADMIN_CREDENTIALS } from "@/lib/admin/auth";
 
 export default function AdminLoginPage() {
   const router = useRouter();
   const { signIn } = useAdmin();
-  const { adminLocale, setAdminLocale } = useAdminI18n();
+  const { adminLocale } = useAdminI18n();
   const t = useTranslations("Admin.login");
 
   const [email, setEmail] = useState(DEMO_ADMIN_CREDENTIALS.email);
@@ -40,7 +39,7 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col justify-center bg-gradient-to-br from-[#0B1528] via-[#0F1F36] to-[#0B3538] px-4 py-10">
+    <div className="flex min-h-screen flex-col justify-center bg-gradient-to-br from-[#081326] via-[#0B1B31] to-[#082B2E] px-4 py-10">
       <div className="mx-auto w-full max-w-md">
         <div className="mb-6 flex items-center justify-between gap-3">
           <Link
@@ -50,44 +49,24 @@ export default function AdminLoginPage() {
             <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
             {t("backToSite")}
           </Link>
-
-          <div className="inline-flex items-center rounded-xl border border-white/15 bg-white/10 p-0.5 backdrop-blur-sm">
-            {locales.map((loc: AppLocale) => {
-              const active = adminLocale === loc;
-              const meta = LOCALE_METADATA[loc];
-              return (
-                <button
-                  key={loc}
-                  type="button"
-                  onClick={() => setAdminLocale(loc)}
-                  aria-pressed={active}
-                  title={meta.nativeName}
-                  className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
-                    active
-                      ? "bg-white text-[#0B1528]"
-                      : "text-slate-200 hover:text-white"
-                  }`}
-                >
-                  <span>{meta.flag}</span>
-                  <span className="uppercase">{loc}</span>
-                </button>
-              );
-            })}
-          </div>
         </div>
 
-        <div className="rounded-3xl border border-white/15 bg-white p-6 shadow-2xl sm:p-8">
-          <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 p-1.5">
+        <div className="relative overflow-hidden rounded-2xl border border-emerald-400/20 bg-white p-6 shadow-2xl sm:p-8">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-transparent via-emerald-500 to-transparent"
+          />
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-14 shrink-0 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 px-2.5 py-1.5">
               <img
                 src="https://ik.imagekit.io/vcnui50e1l/images/logo-em.png"
                 alt="Logo Électroménager Monde"
-                className="h-full w-auto object-contain"
+                className="h-10 w-auto object-contain"
               />
             </div>
             <div>
-              <h1 className="text-xl font-extrabold text-[#0B1528]" dir="ltr">
-                Électroménager<span className="text-emerald-600">Monde</span>
+              <h1 className="text-xl font-extrabold tracking-tight text-[#0B1528]" dir="ltr">
+                Électroménager<span className="text-emerald-500">Monde</span>
               </h1>
               <p className="text-xs font-medium text-slate-500">
                 {t("subtitle")}
@@ -147,7 +126,7 @@ export default function AdminLoginPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0B1528] px-4 py-3 text-sm font-bold text-white shadow-md transition-colors hover:bg-slate-800 disabled:opacity-60 cursor-pointer"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white shadow-md shadow-emerald-600/20 transition-colors hover:bg-emerald-700 disabled:opacity-60 cursor-pointer"
             >
               <span>{submitting ? t("signingIn") : t("submit")}</span>
               <ArrowRight className="h-4 w-4 rtl:rotate-180" />
