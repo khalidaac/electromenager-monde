@@ -24,6 +24,17 @@ export async function POST(request: Request) {
       demo?: boolean;
     };
 
+    const allowDemo =
+      process.env.NODE_ENV !== "production" ||
+      process.env.ADMIN_ALLOW_DEMO_LOGIN === "true";
+
+    if (body.demo && !allowDemo) {
+      return NextResponse.json(
+        { ok: false, error: "Connexion démonstration désactivée en production." },
+        { status: 403 }
+      );
+    }
+
     const email = body.demo
       ? process.env.ADMIN_EMAIL?.trim() || "admin@electromenagermonde.dz"
       : String(body.email || "");

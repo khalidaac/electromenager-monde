@@ -2,7 +2,7 @@ import { ALL_BRANDS, ALL_CATEGORIES, BRANDS } from "@/data/catalog";
 import { getAllSearchableProducts, getProductColorOptions } from "@/data/productDetails";
 import { PROMO_ITEMS } from "@/data/promotions";
 import { buildDefaultWarrantyFields, resolveProductWarranty } from "@/data/warranty";
-import { BARIDIMOB_OFFICIAL_ACCOUNT } from "@/data/wilayas";
+import { BARIDIMOB_OFFICIAL_ACCOUNT, STORE_LOCATION } from "@/data/wilayas";
 import type {
   AdminBrand,
   AdminCategory,
@@ -25,6 +25,7 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
   whatsappDisplay: BARIDIMOB_OFFICIAL_ACCOUNT.whatsappDisplay,
   whatsappHref: BARIDIMOB_OFFICIAL_ACCOUNT.whatsappHref,
   address: "Route L'Azizi, Makhloufe, Bouzred, Hocine, N 22 El kahnar, ANNABA",
+  googleMapsUrl: STORE_LOCATION.googleMapsUrl,
   baridimobRip: BARIDIMOB_OFFICIAL_ACCOUNT.rip,
   baridimobCle: BARIDIMOB_OFFICIAL_ACCOUNT.cle,
   baridimobHolder: BARIDIMOB_OFFICIAL_ACCOUNT.holder,

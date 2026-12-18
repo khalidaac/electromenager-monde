@@ -5,14 +5,15 @@ import { useLocale, useTranslations } from "next-intl";
 import { ArrowRight } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
-import { CATEGORIES } from "@/data/catalog";
+import { useCatalog } from "@/context/CatalogContext";
 import { localizeCategory } from "@/lib/i18n/localize";
 
 export function CategoriesSection() {
   const t = useTranslations("Categories");
   const locale = useLocale() as AppLocale;
+  const { categories } = useCatalog();
 
-  const localizedCategories = CATEGORIES.map((c) => localizeCategory(c, locale));
+  const localizedCategories = categories.map((c) => localizeCategory(c, locale));
 
   return (
     <section id="categories" className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">

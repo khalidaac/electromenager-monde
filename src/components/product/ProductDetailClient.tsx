@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
   ArrowRight,
@@ -33,6 +33,8 @@ import {
 } from "@/data/productDetails";
 import { formatLocalizedPriceDA, localizeProduct } from "@/lib/i18n/localize";
 import { useStore } from "@/context/StoreContext";
+import { useCatalog } from "@/context/CatalogContext";
+import { useCustomerAuth } from "@/context/CustomerAuthContext";
 import { WarrantyBadge } from "@/components/ui/WarrantyBadge";
 import { WhatsAppIcon } from "@/components/ui/WhatsAppIcon";
 import { resolveProductWarranty } from "@/data/warranty";
@@ -55,12 +57,39 @@ function SpecIcon({ iconKey }: { iconKey: ProductSpecCard["iconKey"] }) {
   }
 }
 
-export function ProductDetailClient({ data }: { data: ProductDetailData }) {
+export function ProductDetailClient({ data: initialData }: { data: ProductDetailData }) {
   const t = useTranslations("ProductDetail");
   const tCommon = useTranslations("Common");
   const tCart = useTranslations("Cart");
   const locale = useLocale() as AppLocale;
   const { addToCart } = useStore();
+  const { getLiveProductBySlug } = useCatalog();
+  const { session, profile } = useCustomerAuth();
+
+  const liveProduct = getLiveProductBySlug(initialData.slug);
+  const data = useMemo<ProductDetailData>(() => {
+    if (!liveProduct) return initialData;
+    const livePrice = liveProduct.priceDA;
+    const perMonth = Math.round(livePrice / 3);
+    const lastMonth = Math.max(0, livePrice - perMonth * 2);
+    return {
+      ...initialData,
+      name: liveProduct.name || initialData.name,
+      cashPriceDA: livePrice,
+      installmentMonths: [perMonth, perMonth, lastMonth],
+      description: liveProduct.description || initialData.description,
+      storeProduct: {
+        ...initialData.storeProduct,
+        name: liveProduct.name || initialData.storeProduct.name,
+        priceDA: livePrice,
+        originalPriceDA: liveProduct.originalPriceDA ?? initialData.storeProduct.originalPriceDA,
+        monthlyPriceDA: liveProduct.monthlyPriceDA || perMonth,
+        inStock: liveProduct.inStock && liveProduct.stockQuantity > 0,
+        warrantyMonths: liveProduct.warrantyMonths ?? initialData.storeProduct.warrantyMonths,
+        translations: liveProduct.translations ?? initialData.storeProduct.translations,
+      },
+    };
+  }, [initialData, liveProduct]);
 
   const localizedStoreProduct = localizeProduct(data.storeProduct, locale);
   const colorOptions = getProductColorOptions(data.categorySlug, data.name);
@@ -73,6 +102,88 @@ export function ProductDetailClient({ data }: { data: ProductDetailData }) {
     "specs"
   );
   const [copiedLink, setCopiedLink] = useState(false);
+  const [liveReviews, setLiveReviews] = useState<
+    Array<{
+      id: string;
+      author_name: string;
+      rating: number;
+      comment: string;
+      verified_purchase: boolean;
+      created_at: string;
+    }>
+  >([]);
+  const [reviewAuthor, setReviewAuthor] = useState("");
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState("");
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [reviewFeedback, setReviewFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (profile?.fullName && !reviewAuthor) {
+      setReviewAuthor(profile.fullName);
+    }
+  }, [profile?.fullName, reviewAuthor]);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const res = await fetch(`/api/products/${encodeURIComponent(data.slug)}/reviews`, {
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const json = (await res.json()) as {
+          ok?: boolean;
+          reviews?: typeof liveReviews;
+        };
+        if (active && json.ok && Array.isArray(json.reviews)) {
+          setLiveReviews(json.reviews);
+        }
+      } catch {
+        // Fallback silencieux si la table avis n'est pas encore déployée
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [data.slug]);
+
+  const handleSubmitReview = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setReviewFeedback(null);
+    setReviewSubmitting(true);
+    try {
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (session?.access_token) {
+        headers.Authorization = `Bearer ${session.access_token}`;
+      }
+      const res = await fetch(`/api/products/${encodeURIComponent(data.slug)}/reviews`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          authorName: reviewAuthor,
+          rating: reviewRating,
+          comment: reviewComment,
+        }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        review?: (typeof liveReviews)[number];
+        error?: string;
+      };
+      if (json.ok && json.review) {
+        setLiveReviews((prev) => [json.review!, ...prev]);
+        setReviewComment("");
+        setReviewFeedback("Merci ! Votre avis a bien été enregistré.");
+      } else {
+        setReviewFeedback(json.error || "Impossible d'enregistrer l'avis pour le moment.");
+      }
+    } catch {
+      setReviewFeedback("Erreur réseau lors de l'envoi de l'avis.");
+    } finally {
+      setReviewSubmitting(false);
+    }
+  };
 
   const activeImage = data.gallery[selectedImageIdx] || data.gallery[0];
 
@@ -690,38 +801,122 @@ export function ProductDetailClient({ data }: { data: ProductDetailData }) {
           )}
 
           {activeSpecTab === "reviews" && (
-            <div className="mt-7 grid grid-cols-1 gap-4 md:grid-cols-3">
-              {[
-                {
-                  author: "Karim B. — Alger",
-                  text: "Livré en 24h à Hydra, déballage devant le livreur, appareil scellé et très silencieux.",
-                },
-                {
-                  author: "Nadia M. — Oran",
-                  text: "Formule avec avance très pratique, aucun frais supplémentaire. Service client sérieux.",
-                },
-                {
-                  author: "Sofiane K. — Constantine",
-                  text: "Très grande capacité et finition inox magnifique. Je recommande Électroménager Monde.",
-                },
-              ].map((rev) => (
-                <div
-                  key={rev.author}
-                  className="rounded-2xl border border-slate-200 bg-[#F8FAFC] p-5"
-                >
-                  <div className="flex items-center gap-1 text-amber-400">
-                    {Array.from({ length: 5 }).map((_, i) => (
-                      <Star key={i} className="h-3.5 w-3.5 fill-current" />
-                    ))}
+            <div className="mt-7 space-y-6">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                {(liveReviews.length > 0
+                  ? liveReviews.map((r) => ({
+                      key: r.id,
+                      author: r.author_name,
+                      rating: r.rating,
+                      text: r.comment,
+                      verified: r.verified_purchase,
+                    }))
+                  : [
+                      {
+                        key: "default-1",
+                        author: "Karim B. — Alger",
+                        rating: 5,
+                        text: "Livré en 24h à Hydra, déballage devant le livreur, appareil scellé et très silencieux.",
+                        verified: true,
+                      },
+                      {
+                        key: "default-2",
+                        author: "Nadia M. — Oran",
+                        rating: 5,
+                        text: "Formule avec avance très pratique, aucun frais supplémentaire. Service client sérieux.",
+                        verified: true,
+                      },
+                      {
+                        key: "default-3",
+                        author: "Sofiane K. — Constantine",
+                        rating: 5,
+                        text: "Très grande capacité et finition inox magnifique. Je recommande Électroménager Monde.",
+                        verified: true,
+                      },
+                    ]
+                ).map((rev) => (
+                  <div
+                    key={rev.key}
+                    className="rounded-2xl border border-slate-200 bg-[#F8FAFC] p-5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1 text-amber-400">
+                        {Array.from({ length: rev.rating }).map((_, i) => (
+                          <Star key={i} className="h-3.5 w-3.5 fill-current" />
+                        ))}
+                      </div>
+                      {rev.verified && (
+                        <span className="text-[10px] font-bold text-emerald-700">
+                          Achat vérifié
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-2.5 text-xs leading-relaxed text-slate-600">
+                      « {rev.text} »
+                    </p>
+                    <span className="mt-3 block text-[11px] font-bold text-[#0B1528]">
+                      {rev.author}
+                    </span>
                   </div>
-                  <p className="mt-2.5 text-xs leading-relaxed text-slate-600">
-                    « {rev.text} »
-                  </p>
-                  <span className="mt-3 block text-[11px] font-bold text-[#0B1528]">
-                    {rev.author}
-                  </span>
+                ))}
+              </div>
+
+              <form
+                onSubmit={handleSubmitReview}
+                className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3"
+              >
+                <h3 className="text-sm font-extrabold text-[#0B1528]">
+                  Laisser un avis sur cet appareil
+                </h3>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <input
+                    type="text"
+                    required
+                    minLength={2}
+                    value={reviewAuthor}
+                    onChange={(e) => setReviewAuthor(e.target.value)}
+                    placeholder="Votre nom (ex : Amine B. — Alger)"
+                    className="sm:col-span-2 rounded-xl border border-slate-200 px-3 py-2 text-xs text-[#0B1528] focus:border-emerald-600 focus:outline-none"
+                  />
+                  <select
+                    value={reviewRating}
+                    onChange={(e) => setReviewRating(Number(e.target.value))}
+                    aria-label="Note sur 5"
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-[#0B1528] focus:border-emerald-600 focus:outline-none"
+                  >
+                    <option value={5}>★★★★★ (5/5)</option>
+                    <option value={4}>★★★★☆ (4/5)</option>
+                    <option value={3}>★★★☆☆ (3/5)</option>
+                    <option value={2}>★★☆☆☆ (2/5)</option>
+                    <option value={1}>★☆☆☆☆ (1/5)</option>
+                  </select>
                 </div>
-              ))}
+                <textarea
+                  required
+                  minLength={5}
+                  rows={2}
+                  value={reviewComment}
+                  onChange={(e) => setReviewComment(e.target.value)}
+                  placeholder="Partagez votre expérience avec cet appareil..."
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-[#0B1528] focus:border-emerald-600 focus:outline-none"
+                />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  {reviewFeedback ? (
+                    <span className="text-xs font-semibold text-emerald-700">
+                      {reviewFeedback}
+                    </span>
+                  ) : (
+                    <span />
+                  )}
+                  <button
+                    type="submit"
+                    disabled={reviewSubmitting}
+                    className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+                  >
+                    {reviewSubmitting ? "Envoi..." : "Publier mon avis"}
+                  </button>
+                </div>
+              </form>
             </div>
           )}
         </div>

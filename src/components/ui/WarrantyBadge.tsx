@@ -8,6 +8,7 @@ interface WarrantyBadgeProps {
   warrantyInput: WarrantyInput | string;
   locale?: WarrantyLocale;
   variant?: "compact" | "badge" | "rule";
+  showIcon?: boolean;
   className?: string;
 }
 
@@ -20,6 +21,7 @@ export function WarrantyBadge({
   warrantyInput,
   locale = "fr",
   variant = "badge",
+  showIcon = true,
   className = "",
 }: WarrantyBadgeProps) {
   const info = resolveProductWarranty(warrantyInput, locale);
@@ -42,7 +44,7 @@ export function WarrantyBadge({
       title={info.explanation}
       className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold leading-tight ${toneClass} ${className}`}
     >
-      <Icon className="h-3 w-3 shrink-0" />
+      {showIcon && <Icon className="h-3 w-3 shrink-0" />}
       <span>{label}</span>
     </span>
   );

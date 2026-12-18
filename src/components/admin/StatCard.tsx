@@ -10,7 +10,7 @@ interface StatCardProps {
   subtitle?: string;
   trend?: string;
   trendDirection?: "up" | "down" | "neutral";
-  icon: LucideIcon;
+  icon?: LucideIcon;
   accent?: "emerald" | "navy" | "amber" | "sky" | "rose";
 }
 
@@ -42,11 +42,13 @@ export function StatCard({
             {value}
           </p>
         </div>
-        <div
-          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ring-1 transition-transform duration-200 group-hover:scale-105 ${ACCENT_MAP[accent]}`}
-        >
-          <Icon className="h-5 w-5" />
-        </div>
+        {Icon && (
+          <div
+            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ring-1 transition-transform duration-200 group-hover:scale-105 ${ACCENT_MAP[accent]}`}
+          >
+            <Icon className="h-5 w-5" />
+          </div>
+        )}
       </div>
 
       {(trend || subtitle) && (

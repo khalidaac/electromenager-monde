@@ -229,6 +229,7 @@ export interface AdminSettings {
   whatsappDisplay: string;
   whatsappHref: string;
   address: string;
+  googleMapsUrl?: string;
   baridimobRip: string;
   baridimobCle: string;
   baridimobHolder: string;

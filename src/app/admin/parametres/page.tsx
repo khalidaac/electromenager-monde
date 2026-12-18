@@ -14,7 +14,7 @@ import {
   Upload,
 } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
-import { STORE_SOCIAL_LINKS } from "@/data/wilayas";
+import { STORE_LOCATION, STORE_SOCIAL_LINKS } from "@/data/wilayas";
 import { useAdmin } from "@/lib/admin/AdminContext";
 import type { AdminSettings } from "@/lib/admin/types";
 
@@ -30,11 +30,17 @@ export default function AdminSettingsPage() {
   } = useAdmin();
   const t = useTranslations("Admin.settingsPage");
 
-  const [form, setForm] = useState<AdminSettings>(settings);
+  const [form, setForm] = useState<AdminSettings>(() => ({
+    ...settings,
+    googleMapsUrl: settings.googleMapsUrl?.trim() || STORE_LOCATION.googleMapsUrl,
+  }));
   const [importError, setImportError] = useState<string | null>(null);
 
   useEffect(() => {
-    setForm(settings);
+    setForm({
+      ...settings,
+      googleMapsUrl: settings.googleMapsUrl?.trim() || STORE_LOCATION.googleMapsUrl,
+    });
   }, [settings]);
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -153,6 +159,37 @@ export default function AdminSettingsPage() {
                 onChange={(e) => setForm({ ...form, address: e.target.value })}
                 className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-[#0B1528]"
               />
+            </div>
+            <div className="sm:col-span-2 lg:col-span-3">
+              <label className="mb-1 block font-bold text-[#0B1528]">
+                {t("googleMapsUrl")}
+              </label>
+              <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/15">
+                <input
+                  type="url"
+                  dir="ltr"
+                  value={form.googleMapsUrl ?? ""}
+                  onChange={(e) =>
+                    setForm({ ...form, googleMapsUrl: e.target.value })
+                  }
+                  className="w-full bg-transparent py-0.5 text-sm font-medium text-emerald-700 underline decoration-emerald-500/50 focus:text-[#0B1528] focus:no-underline focus:outline-none"
+                />
+                {form.googleMapsUrl?.trim() && (
+                  <a
+                    href={
+                      /^https?:\/\//i.test(form.googleMapsUrl.trim())
+                        ? form.googleMapsUrl.trim()
+                        : `https://${form.googleMapsUrl.trim()}`
+                    }
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={t("googleMapsUrl")}
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-emerald-700 transition-colors hover:bg-emerald-50"
+                  >
+                    <ExternalLink className="h-4 w-4" />
+                  </a>
+                )}
+              </div>
             </div>
           </div>
         </section>

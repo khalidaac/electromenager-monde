@@ -171,15 +171,20 @@ export async function requireAdminSession(
             provider: "supabase",
           };
         }
-        const metaRole = String(
-          data.user.app_metadata?.role || data.user.user_metadata?.role || ""
-        ).toLowerCase();
-        if (!dbCheck.tableExists && (metaRole === "admin" || metaRole === "super_admin")) {
+        const appRole = String(data.user.app_metadata?.role || "").toLowerCase();
+        if (
+          !dbCheck.tableExists &&
+          (appRole === "admin" || appRole === "super_admin" || appRole === "manager")
+        ) {
           return {
             id: data.user.id,
             email: data.user.email,
-            name: String(data.user.user_metadata?.name || "Administrateur"),
-            role: "Super Administrateur",
+            name: String(
+              data.user.user_metadata?.full_name ||
+                data.user.user_metadata?.name ||
+                "Administrateur"
+            ),
+            role: mapDbRoleToSessionRole(appRole),
             loggedInAtISO: new Date().toISOString(),
             provider: "supabase",
           };
@@ -230,19 +235,36 @@ export async function authenticateAdminCredentials(
 
     if (!error && data.user?.email) {
       const dbCheck = await checkSupabaseAdminRecord(data.user.email);
+      const appRole = String(data.user.app_metadata?.role || "").toLowerCase();
+      const hasVerifiedAppRole =
+        appRole === "super_admin" || appRole === "admin" || appRole === "manager";
+
       if (dbCheck.tableExists && !dbCheck.foundActive) {
         return {
           ok: false,
           error: "Ce compte n'est pas autorisé à accéder au back-office administrateur.",
         };
       }
+      if (!dbCheck.tableExists && !hasVerifiedAppRole) {
+        return {
+          ok: false,
+          error: "Ce compte n'est pas autorisé à accéder au back-office administrateur.",
+        };
+      }
+
       return {
         ok: true,
         session: {
           id: dbCheck.record?.id || data.user.id,
           email: data.user.email,
-          name: dbCheck.record?.full_name || String(data.user.user_metadata?.name || "Administrateur"),
-          role: mapDbRoleToSessionRole(dbCheck.record?.role),
+          name:
+            dbCheck.record?.full_name ||
+            String(
+              data.user.user_metadata?.full_name ||
+                data.user.user_metadata?.name ||
+                "Administrateur"
+            ),
+          role: mapDbRoleToSessionRole(dbCheck.record?.role || appRole),
           loggedInAtISO: new Date().toISOString(),
           provider: "supabase",
         },
@@ -250,12 +272,14 @@ export async function authenticateAdminCredentials(
     }
   }
 
-  // 2. Server-side environment / demo fallback (only verified on server, never trusted from client localStorage)
+  // 2. Fallback développement uniquement (désactivé par défaut en production)
+  const allowDemoLogin =
+    process.env.NODE_ENV !== "production" ||
+    process.env.ADMIN_ALLOW_DEMO_LOGIN === "true";
   const expectedEmail = (
     process.env.ADMIN_EMAIL?.trim() || "admin@electromenagermonde.dz"
   ).toLowerCase();
   const expectedPassword = process.env.ADMIN_PASSWORD?.trim() || "Admin2026!";
-  const allowDemoLogin = process.env.ADMIN_ALLOW_DEMO_LOGIN !== "false";
 
   if (allowDemoLogin && cleanEmail === expectedEmail && cleanPassword === expectedPassword) {
     const dbCheck = await checkSupabaseAdminRecord(cleanEmail);

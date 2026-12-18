@@ -137,6 +137,7 @@ create or replace function public.fn_link_customer_account(
 returns text
 language plpgsql
 security definer
+set search_path = public, pg_temp
 as $$
 declare
   v_customer_id text;
@@ -249,6 +250,7 @@ create or replace function public.fn_handle_new_auth_user()
 returns trigger
 language plpgsql
 security definer
+set search_path = public, pg_temp
 as $$
 declare
   v_full_name text;
@@ -296,6 +298,7 @@ create or replace function public.rpc_create_storefront_order(
 returns text
 language plpgsql
 security definer
+set search_path = public, pg_temp
 as $$
 declare
   v_order_id text;
@@ -370,16 +373,15 @@ begin
 
     if v_prod.id is not null then
       v_unit_price := v_prod.price_da;
-      if v_prod.stock_quantity >= v_qty then
-        perform public.rpc_adjust_product_stock(
-          v_prod.id,
-          -v_qty,
-          'order_created',
-          coalesce(v_ref, v_order_id),
-          'Réservation commande boutique',
-          'storefront'
-        );
-      end if;
+      -- Décrément atomique du stock (verrouillage FOR UPDATE + exception si stock insuffisant)
+      perform public.rpc_adjust_product_stock(
+        v_prod.id,
+        -v_qty,
+        'order_created',
+        coalesce(v_ref, v_order_id),
+        'Réservation commande boutique',
+        'storefront'
+      );
     else
       v_unit_price := coalesce((v_item->'product'->>'priceDA')::numeric, 0);
     end if;
@@ -486,7 +488,18 @@ begin
   ) values (
     v_order_id,
     v_customer_id,
-    case when v_formula = 2 and v_declared_advance > 0 then v_declared_advance else v_total end,
+    case
+      when coalesce(p_order->>'currency', 'DZD') = 'EUR' then
+        case
+          when v_formula = 2 and nullif(p_order->>'advanceEUR', '') is not null
+            then (p_order->>'advanceEUR')::numeric
+          when nullif(p_order->>'totalEUR', '') is not null
+            then (p_order->>'totalEUR')::numeric
+          else case when v_formula = 2 and v_declared_advance > 0 then v_declared_advance else v_total end
+        end
+      else
+        case when v_formula = 2 and v_declared_advance > 0 then v_declared_advance else v_total end
+    end,
     coalesce(p_order->>'currency', 'DZD'),
     case when v_formula = 2 and v_declared_advance > 0 then v_declared_advance else v_total end,
     v_method,

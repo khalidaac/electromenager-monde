@@ -213,12 +213,51 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(t);
   }, [toastMessage]);
 
+  const persistGranular = useCallback(
+    async (
+      url: string,
+      method: "POST" | "PATCH" | "PUT" | "DELETE",
+      body?: unknown
+    ) => {
+      try {
+        const res = await fetch(url, {
+          method,
+          headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
+          credentials: "include",
+          body: body !== undefined ? JSON.stringify(body) : undefined,
+        });
+        if (res.status === 401) {
+          setSupabaseStatus("offline");
+          return;
+        }
+        const data = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          schemaMissing?: boolean;
+        };
+        if (data?.ok) {
+          setSupabaseStatus("connected");
+        } else if (data?.schemaMissing) {
+          setSupabaseStatus("schema_missing");
+        }
+      } catch {
+        setSupabaseStatus("offline");
+      }
+    },
+    []
+  );
+
   const commit = useCallback(
-    (updater: (prev: AdminDatabaseSnapshot) => AdminDatabaseSnapshot, toast?: string) => {
+    (
+      updater: (prev: AdminDatabaseSnapshot) => AdminDatabaseSnapshot,
+      toast?: string,
+      skipFullSync = false
+    ) => {
       setSnapshot((prev) => {
         const next = updater(prev);
         adminRepository.saveSnapshot(next);
-        void persistSnapshotToSupabase(next);
+        if (!skipFullSync) {
+          void persistSnapshotToSupabase(next);
+        }
         return next;
       });
       if (toast) setToastMessage(toast);
@@ -430,10 +469,14 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
             o.id === orderId ? { ...o, notes, updatedAtISO: new Date().toISOString() } : o
           ),
         }),
-        "Note interne sauvegardée"
+        "Note interne sauvegardée",
+        true
       );
+      void persistGranular(`/api/admin/orders/${encodeURIComponent(orderId)}`, "PATCH", {
+        notes,
+      });
     },
-    [commit]
+    [commit, persistGranular]
   );
 
   const deleteOrder = useCallback(
@@ -443,10 +486,12 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
           ...prev,
           orders: prev.orders.filter((o) => o.id !== orderId),
         }),
-        "Commande supprimée de l'historique"
+        "Commande supprimée de l'historique",
+        true
       );
+      void persistGranular(`/api/admin/orders/${encodeURIComponent(orderId)}`, "DELETE");
     },
-    [commit]
+    [commit, persistGranular]
   );
 
   const syncStorefrontOrders = useCallback(() => {
@@ -483,15 +528,18 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
           ...prev,
           products: [product, ...prev.products],
         }),
-        `Produit « ${product.name} » ajouté`
+        `Produit « ${product.name} » ajouté`,
+        true
       );
+      void persistGranular("/api/admin/products", "POST", product);
       return product;
     },
-    [commit]
+    [commit, persistGranular]
   );
 
   const updateProduct = useCallback(
     (productId: string, patch: Partial<AdminProduct>) => {
+      let updatedProduct: AdminProduct | null = null;
       commit(
         (prev) => ({
           ...prev,
@@ -499,18 +547,27 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
             if (p.id !== productId) return p;
             const nextStock =
               patch.stockQuantity !== undefined ? patch.stockQuantity : p.stockQuantity;
-            return {
+            updatedProduct = {
               ...p,
               ...patch,
               inStock: patch.inStock !== undefined ? patch.inStock : nextStock > 0,
               updatedAtISO: new Date().toISOString(),
             };
+            return updatedProduct;
           }),
         }),
-        "Produit mis à jour"
+        "Produit mis à jour",
+        true
       );
+      if (updatedProduct) {
+        void persistGranular(
+          `/api/admin/products/${encodeURIComponent(productId)}`,
+          "PATCH",
+          updatedProduct
+        );
+      }
     },
-    [commit]
+    [commit, persistGranular]
   );
 
   const deleteProduct = useCallback(
@@ -520,10 +577,12 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
           ...prev,
           products: prev.products.filter((p) => p.id !== productId),
         }),
-        "Produit supprimé du catalogue"
+        "Produit supprimé du catalogue",
+        true
       );
+      void persistGranular(`/api/admin/products/${encodeURIComponent(productId)}`, "DELETE");
     },
-    [commit]
+    [commit, persistGranular]
   );
 
   const duplicateProduct = useCallback(
@@ -544,11 +603,13 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
           ...prev,
           products: [copy, ...prev.products],
         }),
-        `Produit dupliqué : ${copy.name}`
+        `Produit dupliqué : ${copy.name}`,
+        true
       );
+      void persistGranular("/api/admin/products", "POST", copy);
       return copy;
     },
-    [commit, snapshot.products]
+    [commit, persistGranular, snapshot.products]
   );
 
   const adjustStock = useCallback(
@@ -571,24 +632,20 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
               : p
           ),
         }),
-        "Stock mis à jour"
+        "Stock mis à jour",
+        true
       );
 
       if (delta !== 0) {
-        void fetch("/api/admin/stocks/adjust", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({
-            productId,
-            delta,
-            reason: delta > 0 ? "restock" : "manual_adjustment",
-            note: "Ajustement depuis le module Stocks",
-          }),
-        }).catch(() => undefined);
+        void persistGranular("/api/admin/stocks/adjust", "POST", {
+          productId,
+          delta,
+          reason: delta > 0 ? "restock" : "manual_adjustment",
+          note: "Ajustement depuis le module Stocks",
+        });
       }
     },
-    [commit, snapshot.products]
+    [commit, persistGranular, snapshot.products]
   );
 
   // --- Categories ---
@@ -608,28 +665,39 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
           ...prev,
           categories: [cat, ...prev.categories],
         }),
-        `Catégorie « ${cat.name} » créée`
+        `Catégorie « ${cat.name} » créée`,
+        true
       );
+      void persistGranular("/api/admin/categories", "POST", cat);
       return cat;
     },
-    [commit]
+    [commit, persistGranular]
   );
 
   const updateCategory = useCallback(
     (categoryId: string, patch: Partial<AdminCategory>) => {
+      let updatedCat: AdminCategory | null = null;
       commit(
         (prev) => ({
           ...prev,
-          categories: prev.categories.map((c) =>
-            c.id === categoryId
-              ? { ...c, ...patch, updatedAtISO: new Date().toISOString() }
-              : c
-          ),
+          categories: prev.categories.map((c) => {
+            if (c.id !== categoryId) return c;
+            updatedCat = { ...c, ...patch, updatedAtISO: new Date().toISOString() };
+            return updatedCat;
+          }),
         }),
-        "Catégorie mise à jour"
+        "Catégorie mise à jour",
+        true
       );
+      if (updatedCat) {
+        void persistGranular(
+          `/api/admin/categories/${encodeURIComponent(categoryId)}`,
+          "PATCH",
+          updatedCat
+        );
+      }
     },
-    [commit]
+    [commit, persistGranular]
   );
 
   const deleteCategory = useCallback(
@@ -639,10 +707,12 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
           ...prev,
           categories: prev.categories.filter((c) => c.id !== categoryId),
         }),
-        "Catégorie supprimée"
+        "Catégorie supprimée",
+        true
       );
+      void persistGranular(`/api/admin/categories/${encodeURIComponent(categoryId)}`, "DELETE");
     },
-    [commit]
+    [commit, persistGranular]
   );
 
   const addSubCategory = useCallback(
@@ -708,27 +778,31 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
           ...prev,
           brands: [brand, ...prev.brands],
         }),
-        `Marque « ${brand.displayName} » ajoutée`
+        `Marque « ${brand.displayName} » ajoutée`,
+        true
       );
+      void persistGranular("/api/admin/brands", "POST", brand);
       return brand;
     },
-    [commit]
+    [commit, persistGranular]
   );
 
   const updateBrand = useCallback(
     (brandId: string, patch: Partial<AdminBrand>) => {
+      let updatedBrand: AdminBrand | null = null;
+      const shouldSyncProducts = patch.warrantyMonths !== undefined;
       commit(
         (prev) => {
           const targetBrand = prev.brands.find((b) => b.id === brandId);
           return {
             ...prev,
-            brands: prev.brands.map((b) =>
-              b.id === brandId
-                ? { ...b, ...patch, updatedAtISO: new Date().toISOString() }
-                : b
-            ),
+            brands: prev.brands.map((b) => {
+              if (b.id !== brandId) return b;
+              updatedBrand = { ...b, ...patch, updatedAtISO: new Date().toISOString() };
+              return updatedBrand;
+            }),
             products:
-              patch.warrantyMonths !== undefined && targetBrand
+              shouldSyncProducts && targetBrand
                 ? prev.products.map((p) =>
                     p.brandSlug === targetBrand.slug
                       ? { ...p, warrantyMonths: patch.warrantyMonths! }
@@ -737,10 +811,18 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
                 : prev.products,
           };
         },
-        "Marque mise à jour"
+        "Marque mise à jour",
+        !shouldSyncProducts
       );
+      if (updatedBrand && !shouldSyncProducts) {
+        void persistGranular(
+          `/api/admin/brands/${encodeURIComponent(brandId)}`,
+          "PATCH",
+          updatedBrand
+        );
+      }
     },
-    [commit]
+    [commit, persistGranular]
   );
 
   const deleteBrand = useCallback(
@@ -750,10 +832,12 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
           ...prev,
           brands: prev.brands.filter((b) => b.id !== brandId),
         }),
-        "Marque supprimée"
+        "Marque supprimée",
+        true
       );
+      void persistGranular(`/api/admin/brands/${encodeURIComponent(brandId)}`, "DELETE");
     },
-    [commit]
+    [commit, persistGranular]
   );
 
   const addCategoryToBrand = useCallback(
@@ -847,26 +931,39 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
           ...prev,
           customers: [customer, ...prev.customers],
         }),
-        `Client « ${customer.fullName} » enregistré`
+        `Client « ${customer.fullName} » enregistré`,
+        true
       );
+      void persistGranular("/api/admin/customers", "POST", customer);
       return customer;
     },
-    [commit]
+    [commit, persistGranular]
   );
 
   const updateCustomer = useCallback(
     (customerId: string, patch: Partial<AdminCustomer>) => {
+      let updatedCustomer: AdminCustomer | null = null;
       commit(
         (prev) => ({
           ...prev,
-          customers: prev.customers.map((c) =>
-            c.id === customerId ? { ...c, ...patch } : c
-          ),
+          customers: prev.customers.map((c) => {
+            if (c.id !== customerId) return c;
+            updatedCustomer = { ...c, ...patch };
+            return updatedCustomer;
+          }),
         }),
-        "Fiche client mise à jour"
+        "Fiche client mise à jour",
+        true
       );
+      if (updatedCustomer) {
+        void persistGranular(
+          `/api/admin/customers/${encodeURIComponent(customerId)}`,
+          "PATCH",
+          updatedCustomer
+        );
+      }
     },
-    [commit]
+    [commit, persistGranular]
   );
 
   const deleteCustomer = useCallback(
@@ -876,10 +973,12 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
           ...prev,
           customers: prev.customers.filter((c) => c.id !== customerId),
         }),
-        "Client supprimé"
+        "Client supprimé",
+        true
       );
+      void persistGranular(`/api/admin/customers/${encodeURIComponent(customerId)}`, "DELETE");
     },
-    [commit]
+    [commit, persistGranular]
   );
 
   // --- Promotions ---
@@ -895,26 +994,39 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
           ...prev,
           promotions: [promo, ...prev.promotions],
         }),
-        `Offre promotionnelle « ${promo.title} » créée`
+        `Offre promotionnelle « ${promo.title} » créée`,
+        true
       );
+      void persistGranular("/api/admin/promotions", "POST", promo);
       return promo;
     },
-    [commit]
+    [commit, persistGranular]
   );
 
   const updatePromotion = useCallback(
     (promoId: string, patch: Partial<AdminPromotion>) => {
+      let updatedPromo: AdminPromotion | null = null;
       commit(
         (prev) => ({
           ...prev,
-          promotions: prev.promotions.map((pr) =>
-            pr.id === promoId ? { ...pr, ...patch } : pr
-          ),
+          promotions: prev.promotions.map((pr) => {
+            if (pr.id !== promoId) return pr;
+            updatedPromo = { ...pr, ...patch };
+            return updatedPromo;
+          }),
         }),
-        "Promotion mise à jour"
+        "Promotion mise à jour",
+        true
       );
+      if (updatedPromo) {
+        void persistGranular(
+          `/api/admin/promotions/${encodeURIComponent(promoId)}`,
+          "PATCH",
+          updatedPromo
+        );
+      }
     },
-    [commit]
+    [commit, persistGranular]
   );
 
   const deletePromotion = useCallback(
@@ -924,39 +1036,60 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
           ...prev,
           promotions: prev.promotions.filter((pr) => pr.id !== promoId),
         }),
-        "Promotion supprimée"
+        "Promotion supprimée",
+        true
       );
+      void persistGranular(`/api/admin/promotions/${encodeURIComponent(promoId)}`, "DELETE");
     },
-    [commit]
+    [commit, persistGranular]
   );
 
   const togglePromotionActive = useCallback(
     (promoId: string) => {
+      let updatedPromo: AdminPromotion | null = null;
       commit(
         (prev) => ({
           ...prev,
-          promotions: prev.promotions.map((pr) =>
-            pr.id === promoId ? { ...pr, active: !pr.active } : pr
-          ),
+          promotions: prev.promotions.map((pr) => {
+            if (pr.id !== promoId) return pr;
+            updatedPromo = { ...pr, active: !pr.active };
+            return updatedPromo;
+          }),
         }),
-        "Statut de la promotion modifié"
+        "Statut de la promotion modifié",
+        true
       );
+      if (updatedPromo) {
+        void persistGranular(
+          `/api/admin/promotions/${encodeURIComponent(promoId)}`,
+          "PATCH",
+          updatedPromo
+        );
+      }
     },
-    [commit]
+    [commit, persistGranular]
   );
 
   // --- Settings & System ---
   const updateSettings = useCallback(
     (patch: Partial<AdminSettings>) => {
+      let nextSettings: AdminSettings | null = null;
       commit(
-        (prev) => ({
-          ...prev,
-          settings: { ...prev.settings, ...patch },
-        }),
-        "Paramètres de la boutique enregistrés"
+        (prev) => {
+          nextSettings = { ...prev.settings, ...patch };
+          return {
+            ...prev,
+            settings: nextSettings,
+          };
+        },
+        "Paramètres de la boutique enregistrés",
+        true
       );
+      if (nextSettings) {
+        void persistGranular("/api/admin/settings", "PUT", nextSettings);
+      }
     },
-    [commit]
+    [commit, persistGranular]
   );
 
   const resetDemoData = useCallback(() => {

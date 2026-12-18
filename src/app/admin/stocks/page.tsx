@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
   AlertTriangle,
   Boxes,
   CheckCircle2,
   Download,
+  History,
   Minus,
   Plus,
   Search,
@@ -16,6 +17,7 @@ import { AdminShell } from "@/components/admin/AdminShell";
 import { StatCard } from "@/components/admin/StatCard";
 import { useAdmin } from "@/lib/admin/AdminContext";
 import { useAdminI18n } from "@/lib/admin/AdminI18nContext";
+import type { StockMovementRecord } from "@/lib/admin/types";
 import { getStockLevel } from "@/lib/admin/utils";
 import { formatLocalizedPriceDA, localizeProduct } from "@/lib/i18n/localize";
 
@@ -26,6 +28,32 @@ export default function AdminStocksPage() {
 
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"all" | "ok" | "low" | "out">("all");
+  const [movements, setMovements] = useState<StockMovementRecord[]>([]);
+
+  const loadMovements = useCallback(async () => {
+    try {
+      const res = await fetch("/api/admin/stocks/movements?limit=20", {
+        cache: "no-store",
+        credentials: "include",
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as { ok?: boolean; movements?: StockMovementRecord[] };
+      if (data.ok && Array.isArray(data.movements)) {
+        setMovements(data.movements);
+      }
+    } catch {
+      // Ignore when DB is offline
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadMovements();
+  }, [loadMovements, products]);
+
+  const productNameById = useMemo(
+    () => new Map(products.map((p) => [p.id, localizeProduct(p, adminLocale).name])),
+    [products, adminLocale]
+  );
 
   const stats = useMemo(() => {
     const totalUnits = products.reduce((s, p) => s + p.stockQuantity, 0);
@@ -284,6 +312,64 @@ export default function AdminStocksPage() {
           </table>
         </div>
       </div>
+
+      {/* Historique des mouvements de stock (table stock_movements) */}
+      {movements.length > 0 && (
+        <div className="mt-6 min-w-0 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
+          <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
+            <div className="flex items-center gap-2">
+              <History className="h-4 w-4 text-emerald-600" />
+              <h2 className="text-sm font-extrabold text-[#0B1528]">
+                Historique des mouvements de stock ({movements.length})
+              </h2>
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-start text-xs">
+              <thead className="border-b border-slate-100 bg-slate-50/70 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                <tr>
+                  <th className="px-4 py-2.5 text-start">Date</th>
+                  <th className="px-4 py-2.5 text-start">Produit</th>
+                  <th className="px-4 py-2.5 text-start">Variation</th>
+                  <th className="px-4 py-2.5 text-start">Avant → Après</th>
+                  <th className="px-4 py-2.5 text-start">Motif</th>
+                  <th className="px-4 py-2.5 text-start">Référence</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {movements.map((m) => (
+                  <tr key={m.id} className="hover:bg-slate-50/60">
+                    <td className="px-4 py-2.5 text-slate-500 whitespace-nowrap" dir="ltr">
+                      {new Date(m.createdAtISO).toLocaleString("fr-FR")}
+                    </td>
+                    <td className="px-4 py-2.5 font-semibold text-[#0B1528]">
+                      {productNameById.get(m.productId) ?? m.productId}
+                    </td>
+                    <td className="px-4 py-2.5 whitespace-nowrap" dir="ltr">
+                      <span
+                        className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                          m.quantityDelta >= 0
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "bg-rose-50 text-rose-700"
+                        }`}
+                      >
+                        {m.quantityDelta >= 0 ? `+${m.quantityDelta}` : m.quantityDelta}
+                      </span>
+                    </td>
+                    <td className="px-4 py-2.5 font-mono text-slate-600 whitespace-nowrap" dir="ltr">
+                      {m.previousQuantity} → {m.newQuantity}
+                    </td>
+                    <td className="px-4 py-2.5 text-slate-600">{m.reason || m.movementType}</td>
+                    <td className="px-4 py-2.5 font-mono text-[11px] text-slate-500" dir="ltr">
+                      {m.orderId || "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </AdminShell>
   );
 }

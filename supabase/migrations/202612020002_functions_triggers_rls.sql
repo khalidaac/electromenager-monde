@@ -193,6 +193,7 @@ create or replace function public.rpc_adjust_product_stock(
 returns integer
 language plpgsql
 security definer
+set search_path = public, pg_temp
 as $$
 declare
   prev_qty integer;
@@ -436,6 +437,7 @@ returns boolean
 language sql
 stable
 security definer
+set search_path = public, pg_temp
 as $$
   select exists (
     select 1

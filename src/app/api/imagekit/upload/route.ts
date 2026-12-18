@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
+import { requireAdminSession, unauthorizedAdminResponse } from "@/lib/admin/serverAuth";
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
 
 export async function POST(request: Request) {
+  const session = await requireAdminSession(request);
+  if (!session) return unauthorizedAdminResponse();
+
   try {
     const privateKey = process.env.IMAGEKIT_PRIVATE_KEY?.trim();
     if (!privateKey) {
@@ -16,7 +20,9 @@ export async function POST(request: Request) {
     const file = formData.get("file");
     const folderRaw = formData.get("folder");
     const folder =
-      typeof folderRaw === "string" && folderRaw.trim().startsWith("/")
+      typeof folderRaw === "string" &&
+      folderRaw.trim().startsWith("/") &&
+      !folderRaw.includes("..")
         ? folderRaw.trim()
         : "/images/uploads";
 

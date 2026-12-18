@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { ArrowRight, Flame, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
-import { BRANDS, CATEGORIES, PRODUCTS } from "@/data/catalog";
+import { useCatalog } from "@/context/CatalogContext";
 import { useStore } from "@/context/StoreContext";
 import { localizeCategory } from "@/lib/i18n/localize";
 import { ProductCard } from "./ProductCard";
@@ -14,6 +14,7 @@ export function PromotionsSection() {
   const t = useTranslations("Promotions");
   const tCommon = useTranslations("Common");
   const locale = useLocale() as AppLocale;
+  const { products, categories, brands } = useCatalog();
 
   const {
     searchQuery,
@@ -37,7 +38,7 @@ export function PromotionsSection() {
   const hours = String(Math.floor((secondsLeft % 86400) / 3600)).padStart(2, "0");
   const minutes = String(Math.floor((secondsLeft % 3600) / 60)).padStart(2, "0");
 
-  const promoProducts = useMemo(() => PRODUCTS.filter((p) => p.isPromo), []);
+  const promoProducts = useMemo(() => products.filter((p) => p.isPromo), [products]);
 
   const hasActiveFilter =
     Boolean(searchQuery.trim()) ||
@@ -46,7 +47,7 @@ export function PromotionsSection() {
 
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return PRODUCTS.filter((product) => {
+    return products.filter((product) => {
       if (activeCategoryFilter && product.categorySlug !== activeCategoryFilter) {
         return false;
       }
@@ -63,23 +64,23 @@ export function PromotionsSection() {
       }
       return true;
     });
-  }, [searchQuery, activeCategoryFilter, activeBrandFilter]);
+  }, [products, searchQuery, activeCategoryFilter, activeBrandFilter]);
 
   const activeFilterLabel = useMemo(() => {
     const parts: string[] = [];
     if (activeCategoryFilter) {
-      const cat = CATEGORIES.find((c) => c.slug === activeCategoryFilter);
+      const cat = categories.find((c) => c.slug === activeCategoryFilter);
       if (cat) parts.push(t("filterCat", { name: localizeCategory(cat, locale).name }));
     }
     if (activeBrandFilter) {
-      const brand = BRANDS.find((b) => b.slug === activeBrandFilter);
+      const brand = brands.find((b) => b.slug === activeBrandFilter);
       if (brand) parts.push(t("filterBrand", { name: brand.name }));
     }
     if (searchQuery.trim()) {
       parts.push(t("filterSearch", { query: searchQuery.trim() }));
     }
     return parts.join(" • ");
-  }, [activeCategoryFilter, activeBrandFilter, searchQuery, locale, t]);
+  }, [categories, brands, activeCategoryFilter, activeBrandFilter, searchQuery, locale, t]);
 
   return (
     <section id="promotions" className="mx-auto max-w-6xl px-4 py-9 sm:px-6 lg:px-8">

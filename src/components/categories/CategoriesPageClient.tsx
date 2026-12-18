@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
-import { ALL_CATEGORIES, PRODUCTS } from "@/data/catalog";
+import { useCatalog } from "@/context/CatalogContext";
 import { ProductCard } from "@/components/home/ProductCard";
 import { localizeCategory } from "@/lib/i18n/localize";
 import { CATEGORY_TRANSLATIONS } from "@/data/translations";
@@ -30,6 +30,7 @@ export function CategoriesPageClient() {
   const tCommon = useTranslations("Common");
   const locale = useLocale() as AppLocale;
   const router = useRouter();
+  const { allCategories, products } = useCatalog();
   const searchParams = useSearchParams();
   const initialUnivers = searchParams?.get("univers") ?? null;
   const [categoryQuery, setCategoryQuery] = useState("");
@@ -88,8 +89,8 @@ export function CategoriesPageClient() {
   );
 
   const localizedCategories = useMemo(
-    () => ALL_CATEGORIES.map((c) => localizeCategory(c, locale)),
-    [locale]
+    () => allCategories.map((c) => localizeCategory(c, locale)),
+    [allCategories, locale]
   );
 
   const visibleCategories = useMemo(() => {
@@ -109,8 +110,8 @@ export function CategoriesPageClient() {
 
   const categoryProducts = useMemo(() => {
     if (!selectedSlug) return [];
-    return PRODUCTS.filter((p) => p.categorySlug === selectedSlug);
-  }, [selectedSlug]);
+    return products.filter((p) => p.categorySlug === selectedSlug);
+  }, [products, selectedSlug]);
 
   const handleSelectUniverse = (slug: string) => {
     router.push(`/categories/${slug}`);

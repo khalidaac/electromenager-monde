@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
-import { ALL_BRANDS, PRODUCTS } from "@/data/catalog";
+import { useCatalog } from "@/context/CatalogContext";
 import { BrandLogoMark } from "./BrandLogoMark";
 import { ProductCard } from "@/components/home/ProductCard";
 
@@ -26,36 +26,37 @@ export function BrandsPageClient() {
   const tWhy = useTranslations("WhyUs");
   const tPay = useTranslations("PaymentOptions");
   const locale = useLocale() as AppLocale;
+  const { allOfficialBrands, products } = useCatalog();
   const [brandQuery, setBrandQuery] = useState("");
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
 
   const visibleBrands = useMemo(() => {
     const q = brandQuery.trim().toLowerCase();
-    if (!q) return ALL_BRANDS;
-    return ALL_BRANDS.filter(
+    if (!q) return allOfficialBrands;
+    return allOfficialBrands.filter(
       (b) =>
         b.displayName.toLowerCase().includes(q) ||
         b.wordmark.toLowerCase().includes(q)
     );
-  }, [brandQuery]);
+  }, [allOfficialBrands, brandQuery]);
 
   const popularBrands = useMemo(
     () =>
-      POPULAR_ORDER.map((slug) => ALL_BRANDS.find((b) => b.slug === slug)).filter(
+      POPULAR_ORDER.map((slug) => allOfficialBrands.find((b) => b.slug === slug)).filter(
         (b): b is NonNullable<typeof b> => Boolean(b)
       ),
-    []
+    [allOfficialBrands]
   );
 
   const selectedBrand = useMemo(
-    () => ALL_BRANDS.find((b) => b.slug === selectedSlug) || null,
-    [selectedSlug]
+    () => allOfficialBrands.find((b) => b.slug === selectedSlug) || null,
+    [allOfficialBrands, selectedSlug]
   );
 
   const brandProducts = useMemo(() => {
     if (!selectedSlug) return [];
-    return PRODUCTS.filter((p) => p.brandSlug === selectedSlug);
-  }, [selectedSlug]);
+    return products.filter((p) => p.brandSlug === selectedSlug);
+  }, [products, selectedSlug]);
 
   const handleSelectBrand = (slug: string) => {
     setSelectedSlug(slug);
@@ -113,7 +114,7 @@ export function BrandsPageClient() {
             {t("title")}
           </h2>
           <span className="text-xs font-medium text-slate-500">
-            {t("allBrandsCount", { count: ALL_BRANDS.length })}
+            {t("allBrandsCount", { count: allOfficialBrands.length })}
           </span>
         </div>
 

@@ -1,10 +1,11 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { CartItem, Product, PurchaseFormula } from "@/types/ecommerce";
 import type { AppLocale } from "@/i18n/routing";
 import { localizeProduct } from "@/lib/i18n/localize";
+import { useCustomerAuth } from "@/context/CustomerAuthContext";
 
 interface StoreContextValue {
   cart: CartItem[];
@@ -74,9 +75,11 @@ function matchesCartItem(
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const tToast = useTranslations("Toast");
   const locale = useLocale() as AppLocale;
+  const { session } = useCustomerAuth();
   const [cart, setCart] = useState<CartItem[]>([]);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [hydrated, setHydrated] = useState(false);
+  const remoteLoadedForUserRef = useRef<string | null>(null);
 
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isFavoritesOpen, setIsFavoritesOpen] = useState(false);
@@ -122,6 +125,109 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       // Ignore storage write errors
     }
   }, [favorites, hydrated]);
+
+  // Synchronise le panier et les favoris depuis Supabase à la connexion du client
+  useEffect(() => {
+    if (!hydrated) return;
+    const token = session?.access_token;
+    const userId = session?.user?.id;
+    if (!token || !userId) {
+      remoteLoadedForUserRef.current = null;
+      return;
+    }
+    if (remoteLoadedForUserRef.current === userId) return;
+
+    let active = true;
+    const headers = { Authorization: `Bearer ${token}` };
+    void (async () => {
+      try {
+        const [cartRes, favRes] = await Promise.all([
+          fetch("/api/account/cart", { headers, cache: "no-store" }),
+          fetch("/api/account/favorites", { headers, cache: "no-store" }),
+        ]);
+        if (!active) return;
+
+        if (cartRes.ok) {
+          const data = (await cartRes.json()) as { ok?: boolean; items?: CartItem[] };
+          if (data.ok && Array.isArray(data.items) && data.items.length > 0) {
+            setCart((prev) => {
+              const merged = [...data.items!];
+              for (const localItem of prev) {
+                if (
+                  !merged.some((r) =>
+                    matchesCartItem(
+                      r,
+                      localItem.product.id,
+                      localItem.formula,
+                      localItem.selectedColor ?? ""
+                    )
+                  )
+                ) {
+                  merged.push(localItem);
+                }
+              }
+              return merged;
+            });
+          }
+        }
+
+        if (favRes.ok) {
+          const data = (await favRes.json()) as { ok?: boolean; favorites?: string[] };
+          if (data.ok && Array.isArray(data.favorites) && data.favorites.length > 0) {
+            setFavorites((prev) => Array.from(new Set([...data.favorites!, ...prev])));
+          }
+        }
+      } catch {
+        // Ignore network errors silently
+      } finally {
+        if (active) remoteLoadedForUserRef.current = userId;
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [hydrated, session?.access_token, session?.user?.id]);
+
+  // Persiste le panier dans Supabase pour les clients connectés (debounce 500ms)
+  useEffect(() => {
+    const token = session?.access_token;
+    const userId = session?.user?.id;
+    if (!hydrated || !token || !userId || remoteLoadedForUserRef.current !== userId) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      void fetch("/api/account/cart", {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ items: cart }),
+      }).catch(() => undefined);
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [cart, hydrated, session?.access_token, session?.user?.id]);
+
+  // Persiste les favoris dans Supabase pour les clients connectés (debounce 500ms)
+  useEffect(() => {
+    const token = session?.access_token;
+    const userId = session?.user?.id;
+    if (!hydrated || !token || !userId || remoteLoadedForUserRef.current !== userId) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      void fetch("/api/account/favorites", {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ favorites }),
+      }).catch(() => undefined);
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [favorites, hydrated, session?.access_token, session?.user?.id]);
 
   useEffect(() => {
     if (!toastMessage) return;

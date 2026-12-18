@@ -530,14 +530,22 @@ export async function insertStorefrontOrderToSupabase(
     await supabase.from("order_items").insert(itemRows);
   }
 
-  await supabase.from("order_status_history").insert({
-    order_id: adminOrder.id,
-    previous_status: null,
-    new_status: "en_attente",
-    note: "Commande enregistrée depuis la boutique publique.",
-    changed_by: "storefront",
-    changed_at: adminOrder.createdAtISO,
-  });
+  const { data: existingHist } = await supabase
+    .from("order_status_history")
+    .select("id")
+    .eq("order_id", adminOrder.id)
+    .limit(1);
+
+  if (!existingHist || existingHist.length === 0) {
+    await supabase.from("order_status_history").insert({
+      order_id: adminOrder.id,
+      previous_status: null,
+      new_status: "en_attente",
+      note: "Commande enregistrée depuis la boutique publique.",
+      changed_by: "storefront",
+      changed_at: adminOrder.createdAtISO,
+    });
+  }
 
   for (const item of adminOrder.items) {
     if (!item.product?.id) continue;

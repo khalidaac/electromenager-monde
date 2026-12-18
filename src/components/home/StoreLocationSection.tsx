@@ -4,14 +4,50 @@ import React from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { ExternalLink, MapPin, Navigation, Phone } from "lucide-react";
 import { BARIDIMOB_OFFICIAL_ACCOUNT, STORE_LOCATION } from "@/data/wilayas";
+import { useCatalog } from "@/context/CatalogContext";
+
+function resolveMapEmbedQuery(
+  googleMapsUrl: string | undefined,
+  address: string | undefined
+): string {
+  const cleanUrl = googleMapsUrl?.trim() ?? "";
+  if (cleanUrl && cleanUrl !== STORE_LOCATION.googleMapsUrl) {
+    // Extrait les coordonnées @lat,lng ou le paramètre ?q= si présents dans l'URL Google Maps
+    const coordMatch = cleanUrl.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+    if (coordMatch) {
+      return `${coordMatch[1]},${coordMatch[2]}`;
+    }
+    try {
+      const parsed = new URL(cleanUrl);
+      const q = parsed.searchParams.get("q") || parsed.searchParams.get("query");
+      if (q?.trim()) return q.trim();
+    } catch {
+      // Ignore malformed URL
+    }
+    if (address?.trim()) return address.trim();
+  }
+  const cleanAddr = address?.trim();
+  if (
+    cleanAddr &&
+    cleanAddr !== "Route L'Azizi, Makhloufe, Bouzred, Hocine, N 22 El kahnar, ANNABA"
+  ) {
+    return cleanAddr;
+  }
+  return STORE_LOCATION.googleMapsEmbedQuery;
+}
 
 export function StoreLocationSection() {
   const t = useTranslations("StoreLocation");
   const tFooter = useTranslations("Footer");
   const locale = useLocale();
+  const { settings } = useCatalog();
+
+  const mapsUrl = settings?.googleMapsUrl?.trim() || STORE_LOCATION.googleMapsUrl;
+  const displayAddress = settings?.address?.trim() || tFooter("address");
+  const embedQuery = resolveMapEmbedQuery(settings?.googleMapsUrl, settings?.address);
 
   const embedSrc = `https://maps.google.com/maps?q=${encodeURIComponent(
-    STORE_LOCATION.googleMapsEmbedQuery
+    embedQuery
   )}&hl=${encodeURIComponent(locale)}&z=16&output=embed`;
 
   return (
@@ -40,7 +76,7 @@ export function StoreLocationSection() {
                 <div className="flex items-start gap-2.5 text-[#0B1528]">
                   <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                   <span className="font-semibold leading-relaxed">
-                    {tFooter("address")}
+                    {displayAddress}
                   </span>
                 </div>
                 <div className="flex items-center gap-2.5 text-slate-600">
@@ -58,7 +94,7 @@ export function StoreLocationSection() {
 
             <div className="mt-6">
               <a
-                href={STORE_LOCATION.googleMapsUrl}
+                href={mapsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-emerald-700 sm:w-auto"
@@ -80,7 +116,7 @@ export function StoreLocationSection() {
               className="h-full min-h-[280px] w-full border-0 sm:min-h-[340px]"
             />
             <a
-              href={STORE_LOCATION.googleMapsUrl}
+              href={mapsUrl}
               target="_blank"
               rel="noopener noreferrer"
               aria-label={t("ctaLabel")}

@@ -5,7 +5,6 @@ import { useTranslations } from "next-intl";
 import {
   CheckCircle2,
   Eye,
-  Filter,
   MessageCircle,
   Printer,
   RefreshCw,
@@ -165,8 +164,7 @@ export default function AdminOrdersPage() {
       {/* Tableau commandes */}
       <div className="min-w-0 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3 text-xs text-slate-500">
-          <span className="inline-flex items-center gap-1.5 font-semibold">
-            <Filter className="h-3.5 w-3.5 text-emerald-600" />
+          <span className="font-semibold">
             {t("shownCount", { count: filteredOrders.length })}
           </span>
         </div>

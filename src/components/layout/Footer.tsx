@@ -13,10 +13,14 @@ import {
 } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { STORE_LOCATION, STORE_SOCIAL_LINKS } from "@/data/wilayas";
+import { useCatalog } from "@/context/CatalogContext";
 import { Logo } from "./Logo";
 
 export function Footer() {
   const t = useTranslations("Footer");
+  const { settings } = useCatalog();
+  const mapsUrl = settings?.googleMapsUrl?.trim() || STORE_LOCATION.googleMapsUrl;
+  const displayAddress = settings?.address?.trim() || t("address");
 
   return (
     <footer id="contact" className="bg-[#0B1528] text-slate-300">
@@ -32,9 +36,9 @@ export function Footer() {
               <li className="flex items-start gap-2.5 text-slate-300">
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
                 <div className="space-y-1">
-                  <span className="block">{t("address")}</span>
+                  <span className="block">{displayAddress}</span>
                   <a
-                    href={STORE_LOCATION.googleMapsUrl}
+                    href={mapsUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 text-xs font-bold text-emerald-400 hover:text-emerald-300 hover:underline transition-colors"

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations, setRequestLocale } from "next-intl/server";
 import { StoreProvider } from "@/context/StoreContext";
+import { CatalogProvider } from "@/context/CatalogContext";
 import { CustomerAuthProvider } from "@/context/CustomerAuthContext";
 import { FloatingWhatsApp } from "@/components/ui/FloatingWhatsApp";
 import { routing, type AppLocale } from "@/i18n/routing";
@@ -60,10 +61,12 @@ export default async function LocaleLayout({
       timeZone="Africa/Algiers"
     >
       <CustomerAuthProvider>
-        <StoreProvider>
-          {children}
-          <FloatingWhatsApp />
-        </StoreProvider>
+        <CatalogProvider>
+          <StoreProvider>
+            {children}
+            <FloatingWhatsApp />
+          </StoreProvider>
+        </CatalogProvider>
       </CustomerAuthProvider>
     </NextIntlClientProvider>
   );

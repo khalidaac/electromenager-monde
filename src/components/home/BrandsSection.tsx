@@ -5,16 +5,17 @@ import { useLocale, useTranslations } from "next-intl";
 import { ArrowRight } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
-import { BRANDS } from "@/data/catalog";
+import { useCatalog } from "@/context/CatalogContext";
 import { useStore } from "@/context/StoreContext";
 import { localizeBrand } from "@/lib/i18n/localize";
 
 export function BrandsSection() {
   const t = useTranslations("Brands");
   const locale = useLocale() as AppLocale;
+  const { brands } = useCatalog();
   const { activeBrandFilter, setActiveBrandFilter, setActiveCategoryFilter } = useStore();
 
-  const localizedBrands = BRANDS.map((b) => localizeBrand(b, locale));
+  const localizedBrands = brands.map((b) => localizeBrand(b, locale));
 
   const handleSelectBrand = (slug: string) => {
     setActiveCategoryFilter(null);

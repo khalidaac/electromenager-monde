@@ -214,6 +214,13 @@ class LocalStorageAdminRepository implements AdminDataRepository {
                   };
                 })
               : fallback.brands,
+            settings: {
+              ...fallback.settings,
+              ...(parsed.settings ?? {}),
+              googleMapsUrl:
+                parsed.settings?.googleMapsUrl?.trim() ||
+                fallback.settings.googleMapsUrl,
+            },
           };
         }
       } else {

@@ -21,9 +21,9 @@ import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import {
   PROMO_CATEGORIES,
-  PROMO_ITEMS,
   type PromoCategoryKey,
 } from "@/data/promotions";
+import { useCatalog } from "@/context/CatalogContext";
 import { formatLocalizedPriceDA } from "@/lib/i18n/localize";
 import { PRODUCT_SLUG_TRANSLATIONS } from "@/data/translations";
 
@@ -48,6 +48,7 @@ export function PromotionsPageClient() {
   const tCommon = useTranslations("Common");
   const tCart = useTranslations("Cart");
   const locale = useLocale() as AppLocale;
+  const { promoItems } = useCatalog();
 
   const [selectedCategory, setSelectedCategory] = useState<PromoCategoryKey | null>(
     null
@@ -69,14 +70,14 @@ export function PromotionsPageClient() {
 
   const visibleItems = useMemo(() => {
     const filtered = selectedCategory
-      ? PROMO_ITEMS.filter((item) => item.categoryKey === selectedCategory)
-      : PROMO_ITEMS;
+      ? promoItems.filter((item) => item.categoryKey === selectedCategory)
+      : promoItems;
 
     if (!selectedCategory && !showAllPromos) {
       return filtered.filter((item) => !item.extra);
     }
     return filtered;
-  }, [selectedCategory, showAllPromos]);
+  }, [promoItems, selectedCategory, showAllPromos]);
 
   const handleCategoryFilter = (key: PromoCategoryKey) => {
     setSelectedCategory((prev) => (prev === key ? null : key));
@@ -116,7 +117,7 @@ export function PromotionsPageClient() {
 
               <span className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 py-3 text-xs font-semibold text-slate-200">
                 <ShieldCheck className="h-4 w-4 text-emerald-400" />
-                {t("activeOffers", { count: PROMO_ITEMS.length })} • {tCommon("wilayas58")}
+                {t("activeOffers", { count: promoItems.length })} • {tCommon("wilayas58")}
               </span>
             </div>
           </div>

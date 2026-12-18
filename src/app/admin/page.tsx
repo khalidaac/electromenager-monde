@@ -10,7 +10,6 @@ import {
   Clock,
   Eye,
   Package,
-  ShieldCheck,
   ShoppingBag,
   UserCheck,
   Users,
@@ -266,12 +265,9 @@ export default function AdminOverviewPage() {
         {/* Colonne droite : Alertes Stock & Top Wilayas */}
         <div className="space-y-5 xl:col-span-4">
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs space-y-3">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="h-4.5 w-4.5 text-emerald-600" />
-              <h3 className="text-sm font-extrabold text-[#0B1528]">
-                {t("storeSyncTitle")}
-              </h3>
-            </div>
+            <h3 className="text-sm font-extrabold text-[#0B1528]">
+              {t("storeSyncTitle")}
+            </h3>
             <div className="space-y-2 text-xs">
               <div className="flex items-center justify-between rounded-xl border border-emerald-200/70 bg-emerald-50/70 px-3 py-2 font-semibold text-emerald-900">
                 <span>{t("localCatalogCount", { count: metrics.localProducts })}</span>

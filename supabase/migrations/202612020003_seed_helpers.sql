@@ -3,31 +3,36 @@
 -- Ne supprime ni n'écrase jamais les données commerciales existantes.
 -- ============================================================================
 
-insert into public.admin_users (email, full_name, role, active)
+insert into public.admin_users (auth_user_id, email, full_name, role, active)
 values (
-  'admin@electromenagermonde.dz',
-  'Administrateur Principal',
+  '357ddfee-46f7-462f-ae37-317a91b0ecc2'::uuid,
+  'acmalika023@gmail.com',
+  'KHALIDA',
   'super_admin',
   true
 )
-on conflict (email) do nothing;
+on conflict (email) do update set
+  auth_user_id = excluded.auth_user_id,
+  role = 'super_admin',
+  active = true;
 
 insert into public.store_settings (id, data)
 values (
   'default',
   '{
     "storeName": "Électroménager Monde",
-    "legalName": "SAS ÉLECTROMÉNAGER MONDE ALGÉRIE",
+    "legalName": "SARL Électroménager Monde Algérie",
     "slogan": "La qualité au meilleur prix en Algérie",
     "email": "electromenagermonde@gmail.com",
     "phone": "0793 72 26 48",
     "whatsappDisplay": "0793 72 26 48",
     "whatsappHref": "https://wa.me/213793722648",
     "address": "Route L''Azizi, Makhloufe, Bouzred, Hocine, N 22 El kahnar, ANNABA",
-    "baridimobRip": "00799999002458193042",
-    "baridimobCle": "42",
-    "baridimobHolder": "SAS ÉLECTROMÉNAGER MONDE ALGÉRIE",
-    "baridimobInstitution": "Algérie Poste — BaridiMob / CCP",
+    "googleMapsUrl": "https://maps.app.goo.gl/QZPpdd8UsUqXetWh6?g_st=it",
+    "baridimobRip": "00799999000123456789",
+    "baridimobCle": "45",
+    "baridimobHolder": "SARL Électroménager Monde Algérie",
+    "baridimobInstitution": "Compte d''entreprise certifié Algérie Poste",
     "defaultWarrantyMonths": 24,
     "advanceThresholdDA": 25000,
     "advanceRatePercent": 25,

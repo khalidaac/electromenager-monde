@@ -3,14 +3,9 @@
 import React, { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
-  Banknote,
-  CalendarClock,
   CheckCircle2,
   CreditCard,
   Eye,
-  Globe,
-  Landmark,
-  Wallet,
 } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { StatCard } from "@/components/admin/StatCard";
@@ -145,21 +140,18 @@ export default function AdminPaymentsPage() {
           subtitle={t("outOfTotal", {
             amount: formatLocalizedPriceDA(summary.totalVolume, adminLocale),
           })}
-          icon={Banknote}
           accent="emerald"
         />
         <StatCard
           title={t("kpiRemaining")}
           value={formatLocalizedPriceDA(summary.totalRemaining, adminLocale)}
           subtitle={t("deliveriesAndPlans")}
-          icon={Wallet}
           accent="amber"
         />
         <StatCard
           title={t("kpiBaridimob")}
           value={String(summary.baridimobCount)}
           subtitle={t("ripSub", { rip: settings.baridimobRip })}
-          icon={Landmark}
           accent="sky"
         />
         <StatCard
@@ -168,14 +160,12 @@ export default function AdminPaymentsPage() {
           subtitle={t("internationalSub", {
             amount: formatLocalizedEUR(summary.internationalEUR, adminLocale),
           })}
-          icon={Globe}
           accent="sky"
         />
         <StatCard
           title={t("kpiFacilite")}
           value={formatLocalizedPriceDA(summary.faciliteRemaining, adminLocale)}
           subtitle={t("zeroInterest")}
-          icon={CalendarClock}
           accent="navy"
         />
       </div>

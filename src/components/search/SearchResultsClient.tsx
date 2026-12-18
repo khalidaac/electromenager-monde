@@ -13,7 +13,8 @@ import {
 } from "lucide-react";
 import { Link, useRouter } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
-import { searchCatalog } from "@/data/search";
+import { normalizeSearchText, searchCatalog } from "@/data/search";
+import { useCatalog } from "@/context/CatalogContext";
 import { useStore } from "@/context/StoreContext";
 import {
   formatLocalizedPriceDA,
@@ -31,13 +32,32 @@ export function SearchResultsClient() {
   const initialQuery = searchParams?.get("q") ?? "";
   const [localQuery, setLocalQuery] = useState(initialQuery);
   const { addToCart, setSearchQuery } = useStore();
+  const { products: liveProducts, isLiveConnected } = useCatalog();
 
   useEffect(() => {
     setLocalQuery(initialQuery);
     setSearchQuery(initialQuery);
   }, [initialQuery, setSearchQuery]);
 
-  const results = useMemo(() => searchCatalog(localQuery), [localQuery]);
+  const results = useMemo(() => {
+    const base = searchCatalog(localQuery);
+    if (!isLiveConnected || liveProducts.length === 0) return base;
+    const norm = normalizeSearchText(localQuery);
+    const liveBySlug = new Map(liveProducts.map((p) => [p.slug, p]));
+    const updatedProducts = base.products.map((p) => liveBySlug.get(p.slug) ?? p);
+    const existingSlugs = new Set(updatedProducts.map((p) => p.slug));
+    if (norm) {
+      for (const lp of liveProducts) {
+        if (existingSlugs.has(lp.slug)) continue;
+        const hay = normalizeSearchText(`${lp.name} ${lp.brand} ${lp.categoryName} ${lp.slug}`);
+        if (hay.includes(norm)) {
+          updatedProducts.push(lp);
+          existingSlugs.add(lp.slug);
+        }
+      }
+    }
+    return { ...base, products: updatedProducts };
+  }, [localQuery, isLiveConnected, liveProducts]);
 
   const quickChips = useMemo(() => {
     const labelCat = (slug: string, fr: string) =>

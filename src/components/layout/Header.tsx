@@ -21,9 +21,10 @@ import type { AppLocale } from "@/i18n/routing";
 import { Logo } from "./Logo";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { useStore } from "@/context/StoreContext";
+import { useCatalog } from "@/context/CatalogContext";
 import { useCustomerAuth } from "@/context/CustomerAuthContext";
 import { ALL_CATEGORIES } from "@/data/catalog";
-import { resolveDirectSearchRoute, searchCatalog } from "@/data/search";
+import { normalizeSearchText, resolveDirectSearchRoute, searchCatalog } from "@/data/search";
 import {
   formatLocalizedPriceDA,
   localizeCategory,
@@ -56,6 +57,7 @@ export function Header() {
     addToCart,
   } = useStore();
   const { user, profile } = useCustomerAuth();
+  const { products: liveProducts, isLiveConnected } = useCatalog();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchFocused, setSearchFocused] = useState(false);
@@ -77,7 +79,25 @@ export function Header() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const searchResults = useMemo(() => searchCatalog(searchQuery), [searchQuery]);
+  const searchResults = useMemo(() => {
+    const base = searchCatalog(searchQuery);
+    if (!isLiveConnected || liveProducts.length === 0) return base;
+    const norm = normalizeSearchText(searchQuery);
+    const liveBySlug = new Map(liveProducts.map((p) => [p.slug, p]));
+    const updatedProducts = base.products.map((p) => liveBySlug.get(p.slug) ?? p);
+    const existingSlugs = new Set(updatedProducts.map((p) => p.slug));
+    if (norm) {
+      for (const lp of liveProducts) {
+        if (existingSlugs.has(lp.slug)) continue;
+        const hay = normalizeSearchText(`${lp.name} ${lp.brand} ${lp.categoryName} ${lp.slug}`);
+        if (hay.includes(norm)) {
+          updatedProducts.push(lp);
+          existingSlugs.add(lp.slug);
+        }
+      }
+    }
+    return { ...base, products: updatedProducts };
+  }, [searchQuery, isLiveConnected, liveProducts]);
   const localizedCategories = useMemo(
     () => ALL_CATEGORIES.map((c) => localizeCategory(c, locale)),
     [locale]

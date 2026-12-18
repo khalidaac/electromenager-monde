@@ -199,6 +199,7 @@ export default function AdminProductsPage() {
                             warrantyInput={product}
                             locale={adminLocale}
                             variant="badge"
+                            showIcon={false}
                           />
                         </div>
                       </div>
@@ -311,6 +312,7 @@ export default function AdminProductsPage() {
                                 warrantyInput={product}
                                 locale={adminLocale}
                                 variant="badge"
+                                showIcon={false}
                               />
                             </div>
                           </div>
@@ -459,6 +461,7 @@ export default function AdminProductsPage() {
                       warrantyInput={product}
                       locale={adminLocale}
                       variant="badge"
+                      showIcon={false}
                     />
                   </div>
                   <p className="mt-2 text-base font-extrabold text-[#0B1528]" dir="ltr">

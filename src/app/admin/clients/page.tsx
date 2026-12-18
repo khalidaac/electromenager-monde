@@ -7,7 +7,6 @@ import {
   MapPin,
   MessageCircle,
   Phone,
-  Plus,
   Save,
   Search,
   ShoppingBag,
@@ -118,20 +117,7 @@ export default function AdminClientsPage() {
   };
 
   return (
-    <AdminShell
-      title={t("title")}
-      subtitle={t("subtitle")}
-      actions={
-        <button
-          type="button"
-          onClick={() => setCreateOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 cursor-pointer"
-        >
-          <Plus className="h-4 w-4" />
-          {t("addCustomer")}
-        </button>
-      }
-    >
+    <AdminShell title={t("title")} subtitle={t("subtitle")}>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs">
         <div className="relative w-full max-w-md">
           <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
