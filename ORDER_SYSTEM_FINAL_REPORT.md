@@ -58,7 +58,10 @@ Deux causes combinées expliquaient pourquoi une commande passée sur le site n'
 
 | Test | Statut | Preuve |
 | :--- | :---: | :--- |
-| TypeScript (`tsc --noEmit`) après correctifs | `COMPLETE` | Vérifié (`0` erreur). |
+| TypeScript (`tsc --noEmit`) après correctifs | `COMPLETE` | `0` erreur (exit code `0`). |
+| Build de production (`npm run build`) après correctifs | `COMPLETE` | `767/767` pages générées sans erreur. |
+| `POST /api/orders` payload invalide sur `next start` | `COMPLETE` | `400 {"ok":false,"error":"Référence de commande invalide."}` |
+| `POST /api/orders` échec DB (`schemaMissing`) sur `next start` | `COMPLETE` | `503 {"ok":false,"schemaMissing":true,...}` (jamais HTTP `200`). |
 | Protection des 20 routes API privées (dont `/api/admin/*`, `/api/account/*`, `/api/imagekit/upload`) | `COMPLETE` | `20/20` retournent `401` sans session sur build prod (`next start`). |
 | Clé `anon` bloquée sur `admin_orders`, `admin_customers`, `payments` | `COMPLETE` | `[42501]` / `[PGRST205]`. |
 | Tests live de création de commande (`admin_orders`, `order_items`, déduction stock, rupture de stock, doublon, visibilité Dashboard) | `PENDING` | Bloqués tant que `supabase/schema.sql` n'est pas appliqué sur `pslrxtjdrxgegxvenjuk`. |
