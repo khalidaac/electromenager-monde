@@ -153,6 +153,31 @@ export async function POST(request: Request) {
       );
     }
 
+    if (!result.ok) {
+      if (result.schemaMissing) {
+        console.error(
+          "[POST /api/orders] Base de données Supabase indisponible ou schéma non appliqué:",
+          result.error
+        );
+        return NextResponse.json(
+          {
+            ok: false,
+            schemaMissing: true,
+            error:
+              "Le service d'enregistrement des commandes est temporairement indisponible. Veuillez réessayer dans quelques instants ou nous contacter sur WhatsApp.",
+          },
+          { status: 503 }
+        );
+      }
+      return NextResponse.json(
+        {
+          ok: false,
+          error: result.error || "Impossible d'enregistrer la commande.",
+        },
+        { status: 400 }
+      );
+    }
+
     // Met à jour le profil du client connecté si demandé (sans bloquer la commande)
     if (customerSession && validation.record.saveToAccount) {
       saveCustomerProfile(customerSession, {
@@ -165,9 +190,17 @@ export async function POST(request: Request) {
       }).catch(() => {});
     }
 
-    return NextResponse.json(result, {
-      status: result.ok || result.schemaMissing ? 200 : 400,
-    });
+    return NextResponse.json(
+      {
+        ok: true,
+        orderId: result.order?.id,
+        reference: result.order?.reference ?? validation.record.reference,
+        totalDA: result.order?.totalDA ?? validation.record.totalDA,
+        duplicate: Boolean(result.duplicate),
+        order: result.order,
+      },
+      { status: 200 }
+    );
   } catch (err) {
     return NextResponse.json(
       { ok: false, error: err instanceof Error ? err.message : "Erreur serveur" },

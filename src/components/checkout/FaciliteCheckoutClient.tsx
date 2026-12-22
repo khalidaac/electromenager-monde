@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
   ArrowLeft,
@@ -38,7 +38,7 @@ import {
   DEFAULT_WILAYA,
   WILAYAS_ALGERIE,
 } from "@/data/wilayas";
-import { saveConfirmedOrder } from "@/data/orderConfirmation";
+import { submitConfirmedOrder } from "@/data/orderConfirmation";
 import {
   CheckoutAccountBanner,
   useCheckoutAccountPrefill,
@@ -127,6 +127,8 @@ export function FaciliteCheckoutClient() {
   });
   const [paymentCurrencyMode, setPaymentCurrencyMode] = useState<"local" | "international_eur">("local");
   const [formError, setFormError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const pendingOrderRef = useRef<string | null>(null);
   const [submittedOrder] = useState<SubmittedFaciliteOrder | null>(null);
 
   const isEuroMode = paymentCurrencyMode === "international_eur";
@@ -136,8 +138,9 @@ export function FaciliteCheckoutClient() {
   const displayPrice = (amountDA: number) =>
     isEuroMode ? displayEUR(amountDA) : displayDA(amountDA);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setFormError(null);
 
     if (installmentItems.length === 0) {
@@ -152,11 +155,16 @@ export function FaciliteCheckoutClient() {
       return;
     }
 
-    const refSuffix = Date.now().toString().slice(-4);
     const year = new Date().getFullYear();
-    saveConfirmedOrder({
+    if (!pendingOrderRef.current) {
+      const refSuffix = Date.now().toString().slice(-6);
+      pendingOrderRef.current = `CMD-FAC-${year}-${refSuffix}`;
+    }
+
+    setIsSubmitting(true);
+    const submitRes = await submitConfirmedOrder({
       formula: 3,
-      reference: `CMD-FAC-${year}-${refSuffix}`,
+      reference: pendingOrderRef.current,
       createdAtISO: new Date().toISOString(),
       dueDateLabel: getDeadlinePlus90DaysLabel(locale),
       fullName: fullName.trim(),
@@ -174,6 +182,13 @@ export function FaciliteCheckoutClient() {
       totalDA: installmentTotalDA,
     });
 
+    if (!submitRes.ok) {
+      setFormError(submitRes.error || t("emptyCartError"));
+      setIsSubmitting(false);
+      return;
+    }
+
+    pendingOrderRef.current = null;
     void persistExtraAddressAfterOrder();
     clearFormula(3);
     router.push("/commande/confirmation");
@@ -668,10 +683,17 @@ export function FaciliteCheckoutClient() {
 
                 <button
                   type="submit"
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0B7A4B] px-4 py-3.5 text-center text-sm font-extrabold uppercase tracking-wide text-white shadow-sm transition-colors hover:bg-[#09643D] sm:gap-2.5 sm:px-6 sm:py-4 sm:text-base cursor-pointer"
+                  disabled={isSubmitting}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0B7A4B] px-4 py-3.5 text-center text-sm font-extrabold uppercase tracking-wide text-white shadow-sm transition-colors hover:bg-[#09643D] disabled:opacity-60 disabled:cursor-not-allowed sm:gap-2.5 sm:px-6 sm:py-4 sm:text-base cursor-pointer"
                 >
                   <span>
-                    {t("facConfirmBtn", { amount: displayPrice(installmentTotalDA) })}
+                    {isSubmitting
+                      ? locale === "ar"
+                        ? "جاري تسجيل الطلب..."
+                        : locale === "en"
+                          ? "Submitting order..."
+                          : "Enregistrement de la commande..."
+                      : t("facConfirmBtn", { amount: displayPrice(installmentTotalDA) })}
                   </span>
                   <ArrowRight className="h-5 w-5 shrink-0 rtl:rotate-180" />
                 </button>

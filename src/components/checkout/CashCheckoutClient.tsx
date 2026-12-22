@@ -40,7 +40,7 @@ import {
   formatWilayaShort,
 } from "@/data/wilayas";
 import {
-  saveConfirmedOrder,
+  submitConfirmedOrder,
   type EdahabiaPayerInfo,
   type PaypalPayerInfo,
   type VisaPayerInfo,
@@ -164,6 +164,8 @@ export function CashCheckoutClient() {
   const [receiptFileName, setReceiptFileName] = useState<string | null>(null);
   const [ripCopied, setRipCopied] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const pendingOrderRef = useRef<string | null>(null);
   const [submittedOrder] = useState<SubmittedCashOrder | null>(null);
 
   const isEuroMode = isEuroPaymentMethod(paymentMethod);
@@ -205,8 +207,9 @@ export function CashCheckoutClient() {
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setFormError(null);
 
     if (cashItems.length === 0) {
@@ -247,12 +250,17 @@ export function CashCheckoutClient() {
       }
     }
 
-    const refSuffix = Date.now().toString().slice(-4);
     const year = new Date().getFullYear();
+    if (!pendingOrderRef.current) {
+      const refSuffix = Date.now().toString().slice(-6);
+      pendingOrderRef.current = `CMD-CASH-${year}-${refSuffix}`;
+    }
     const totalEUR = isEuroMode ? convertDAToEUR(cashTotalDA) : undefined;
-    saveConfirmedOrder({
+
+    setIsSubmitting(true);
+    const submitRes = await submitConfirmedOrder({
       formula: 1,
-      reference: `CMD-CASH-${year}-${refSuffix}`,
+      reference: pendingOrderRef.current,
       createdAtISO: new Date().toISOString(),
       fullName: fullName.trim(),
       phone: phone.trim(),
@@ -304,6 +312,13 @@ export function CashCheckoutClient() {
       totalDA: cashTotalDA,
     });
 
+    if (!submitRes.ok) {
+      setFormError(submitRes.error || t("emptyCartError"));
+      setIsSubmitting(false);
+      return;
+    }
+
+    pendingOrderRef.current = null;
     void persistExtraAddressAfterOrder();
     clearFormula(1);
     router.push("/commande/confirmation");
@@ -993,9 +1008,18 @@ export function CashCheckoutClient() {
 
                 <button
                   type="submit"
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0B7A4B] px-4 py-3.5 text-center text-sm font-extrabold text-white shadow-sm transition-colors hover:bg-[#09643D] cursor-pointer sm:gap-2.5 sm:px-6 sm:py-4 sm:text-base"
+                  disabled={isSubmitting}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0B7A4B] px-4 py-3.5 text-center text-sm font-extrabold text-white shadow-sm transition-colors hover:bg-[#09643D] disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer sm:gap-2.5 sm:px-6 sm:py-4 sm:text-base"
                 >
-                  <span>{t("cashConfirmBtn", { amount: displayPrice(cashTotalDA) })}</span>
+                  <span>
+                    {isSubmitting
+                      ? locale === "ar"
+                        ? "جاري تسجيل الطلب..."
+                        : locale === "en"
+                          ? "Submitting order..."
+                          : "Enregistrement de la commande..."
+                      : t("cashConfirmBtn", { amount: displayPrice(cashTotalDA) })}
+                  </span>
                   <ArrowRight className="h-4 w-4 shrink-0 sm:h-5 sm:w-5 rtl:rotate-180" />
                 </button>
 

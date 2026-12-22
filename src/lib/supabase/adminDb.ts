@@ -387,22 +387,57 @@ export async function insertStorefrontOrderToSupabase(
     };
   }
 
-  // 2. Validate stock availability in DB before invoking creation
+  // 2. Validate product availability, stock, and authoritative server-side prices in DB
+  let authoritativeSubtotal = 0;
+  let matchedAnyDbPrice = false;
   for (const item of adminOrder.items) {
     const qty = Math.max(1, item.quantity);
-    if (!item.product?.id) continue;
+    if (!item.product?.id) {
+      authoritativeSubtotal += Math.max(0, Number(item.product?.priceDA ?? 0)) * qty;
+      continue;
+    }
     const { data: prodRow } = await supabase
       .from("admin_products")
-      .select("id,name,stock_quantity")
+      .select("id,name,price_da,stock_quantity,active,deleted_at")
       .eq("id", item.product.id)
       .maybeSingle();
 
-    if (prodRow && Number(prodRow.stock_quantity) < qty) {
-      return {
-        ok: false,
-        insufficientStock: `Stock insuffisant pour « ${String(prodRow.name)} » (disponible : ${Number(prodRow.stock_quantity)}, demandé : ${qty}).`,
-      };
+    if (prodRow) {
+      if (prodRow.active === false || prodRow.deleted_at) {
+        return {
+          ok: false,
+          error: `Le produit « ${String(prodRow.name)} » n'est plus disponible à la vente.`,
+        };
+      }
+      if (Number(prodRow.stock_quantity) < qty) {
+        return {
+          ok: false,
+          insufficientStock: `Stock insuffisant pour « ${String(prodRow.name)} » (disponible : ${Number(prodRow.stock_quantity)}, demandé : ${qty}).`,
+        };
+      }
+      const dbPrice = Number(prodRow.price_da);
+      if (Number.isFinite(dbPrice) && dbPrice > 0) {
+        item.product = { ...item.product, priceDA: dbPrice };
+        authoritativeSubtotal += dbPrice * qty;
+        matchedAnyDbPrice = true;
+      } else {
+        authoritativeSubtotal += Math.max(0, Number(item.product.priceDA ?? 0)) * qty;
+      }
+    } else {
+      authoritativeSubtotal += Math.max(0, Number(item.product.priceDA ?? 0)) * qty;
     }
+  }
+
+  if (matchedAnyDbPrice && authoritativeSubtotal > 0) {
+    adminOrder.subtotalDA = authoritativeSubtotal;
+    adminOrder.totalDA = authoritativeSubtotal;
+    if (adminOrder.formula === 2 && typeof adminOrder.declaredAdvanceDA === "number") {
+      const clampedAdvance = Math.max(0, Math.min(authoritativeSubtotal, adminOrder.declaredAdvanceDA));
+      adminOrder.declaredAdvanceDA = clampedAdvance;
+    }
+    const clampedPaid = Math.max(0, Math.min(authoritativeSubtotal, adminOrder.paidDA ?? 0));
+    adminOrder.paidDA = clampedPaid;
+    adminOrder.remainingDA = Math.max(0, authoritativeSubtotal - clampedPaid);
   }
 
   // 3. Try atomic PostgreSQL RPC first

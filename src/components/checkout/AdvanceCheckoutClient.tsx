@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
   ArrowLeft,
@@ -38,7 +38,7 @@ import {
   formatWilayaShort,
 } from "@/data/wilayas";
 import {
-  saveConfirmedOrder,
+  submitConfirmedOrder,
   type EdahabiaPayerInfo,
   type PaypalPayerInfo,
   type VisaPayerInfo,
@@ -197,6 +197,8 @@ export function AdvanceCheckoutClient() {
     transactionRef: "",
   });
   const [balanceMethod, setBalanceMethod] = useState<BalanceMethod>("cod_cash");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const pendingOrderRef = useRef<string | null>(null);
 
   const [formError, setFormError] = useState<string | null>(null);
   const [submittedOrder] = useState<SubmittedAdvanceOrder | null>(null);
@@ -234,8 +236,9 @@ export function AdvanceCheckoutClient() {
           ? Boolean(visaPayer.cardNumber.trim() && visaPayer.holderName.trim())
           : Boolean(paypalPayer.paypalEmail.trim() && paypalPayer.holderName.trim());
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setFormError(null);
 
     if (advanceItems.length === 0) {
@@ -283,12 +286,16 @@ export function AdvanceCheckoutClient() {
       }
     }
 
-    const refSuffix = Date.now().toString().slice(-4);
     const year = new Date().getFullYear();
+    if (!pendingOrderRef.current) {
+      const refSuffix = Date.now().toString().slice(-6);
+      pendingOrderRef.current = `CMD-AV-${year}-${refSuffix}`;
+    }
 
-    saveConfirmedOrder({
+    setIsSubmitting(true);
+    const submitRes = await submitConfirmedOrder({
       formula: 2,
-      reference: `CMD-AV-${year}-${refSuffix}`,
+      reference: pendingOrderRef.current,
       createdAtISO: new Date().toISOString(),
       fullName: fullName.trim(),
       phone: phone.trim(),
@@ -354,6 +361,13 @@ export function AdvanceCheckoutClient() {
       restDA: advanceRestTotalDA,
     });
 
+    if (!submitRes.ok) {
+      setFormError(submitRes.error || t("emptyCartError"));
+      setIsSubmitting(false);
+      return;
+    }
+
+    pendingOrderRef.current = null;
     void persistExtraAddressAfterOrder();
     clearFormula(2);
     router.push("/commande/confirmation");
@@ -1291,10 +1305,19 @@ export function AdvanceCheckoutClient() {
 
                 <button
                   type="submit"
-                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#0B7A4B] to-emerald-600 px-4 py-3.5 text-center text-sm font-extrabold tracking-wide text-white shadow-md transition-all hover:from-[#09643D] hover:to-emerald-700 hover:shadow-lg sm:gap-2.5 sm:px-6 sm:py-4 sm:text-base cursor-pointer"
+                  disabled={isSubmitting}
+                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#0B7A4B] to-emerald-600 px-4 py-3.5 text-center text-sm font-extrabold tracking-wide text-white shadow-md transition-all hover:from-[#09643D] hover:to-emerald-700 hover:shadow-lg disabled:opacity-60 disabled:cursor-not-allowed sm:gap-2.5 sm:px-6 sm:py-4 sm:text-base cursor-pointer"
                 >
                   <Lock className="h-4 w-4 shrink-0" />
-                  <span>{t("advConfirmBtn", { amount: displayPrice(advanceDepositTotalDA) })}</span>
+                  <span>
+                    {isSubmitting
+                      ? locale === "ar"
+                        ? "جاري تسجيل الطلب..."
+                        : locale === "en"
+                          ? "Submitting order..."
+                          : "Enregistrement de la commande..."
+                      : t("advConfirmBtn", { amount: displayPrice(advanceDepositTotalDA) })}
+                  </span>
                   <ArrowRight className="h-5 w-5 shrink-0 rtl:rotate-180" />
                 </button>
                 <p className="text-center text-[11px] text-slate-400">
