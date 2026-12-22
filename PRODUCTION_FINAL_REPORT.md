@@ -4,7 +4,7 @@
 - **Dépôt GitHub :** `https://github.com/khalidaac/electromenager-monde.git` (branche `main`)
 - **URL Production Vercel :** `https://electromenager-monde.vercel.app` (Dashboard : `/admin`)
 - **Projet Supabase :** `pslrxtjdrxgegxvenjuk` (Plan FREE)
-- **Statut global Production :** `REQUIRES MANUAL ACTION` — **Code applicatif, build Next.js, sécurité API et déploiement Git/Vercel sont `COMPLETE` ; la mise en production finale reste en attente de l'exécution de `supabase/schema.sql` sur Supabase et de la vérification des variables d'environnement Vercel.**
+- **Statut global Production :** `PARTIAL` / `REQUIRES MANUAL ACTION` — **Code applicatif, build Next.js, sécurité API, garde d'annulation stock unique et déploiement Git/Vercel sont `COMPLETE` ; la base Supabase live est `BLOCKED` (`REQUIRES MANUAL ACTION`) tant que `supabase/schema.sql` n'est pas exécuté dans le SQL Editor Supabase.**
 
 ---
 

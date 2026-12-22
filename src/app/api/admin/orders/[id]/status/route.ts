@@ -48,7 +48,7 @@ export async function PATCH(
     if (!res.ok) {
       return NextResponse.json(
         { ok: false, schemaMissing: res.schemaMissing, error: res.error },
-        { status: res.schemaMissing ? 200 : 400 }
+        { status: res.schemaMissing ? 503 : 400 }
       );
     }
 

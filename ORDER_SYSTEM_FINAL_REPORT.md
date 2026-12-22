@@ -25,7 +25,8 @@ Deux causes combinées expliquaient pourquoi une commande passée sur le site n'
 
 | Fichier | Modification effectuée |
 | :--- | :--- |
-| `src/lib/supabase/adminDb.ts` | Validation serveur des produits actifs (`active !== false`, `deleted_at IS NULL`), lecture des prix autoritaires `price_da` depuis `admin_products` et recalcul serveur de `totalDA`, `advanceDA`, `restDA` et `remainingAmountDA` avant l'appel RPC. |
+| `src/lib/supabase/adminDb.ts` | Validation serveur des produits actifs (`active !== false`, `deleted_at IS NULL`), lecture des prix autoritaires `price_da` depuis `admin_products`, recalcul serveur des totaux, et garde atomique + vérification `stock_movements` dans `updateOrderStatusInSupabase()` garantissant qu'une annulation restaure le stock **au maximum une seule fois**. |
+| `src/app/api/admin/orders/[id]/status/route.ts` | Retourne HTTP **`503`** (au lieu de `200`) lorsque la base/schéma est indisponible. |
 | `src/app/api/orders/route.ts` | Suppression du retour HTTP `200` en cas d'échec : retourne **`503`** si la base/schéma est indisponible (`schemaMissing`), **`409`** en cas de stock insuffisant, **`400`** en cas d'erreur de validation, et **`200`** uniquement après commit confirmé (avec `orderId`, `reference`, `totalDA`, `duplicate`). |
 | `src/data/orderConfirmation.ts` | Ajout de `submitConfirmedOrder()` (asynchrone) : attend la confirmation serveur de `POST /api/orders`, n'écrit dans `sessionStorage` qu'après `res.ok && data.ok === true`, et ne sauvegarde plus de fausses commandes dans `localStorage` en cas d'échec. |
 | `src/components/checkout/CashCheckoutClient.tsx` | Soumission asynchrone via `submitConfirmedOrder()`, état `isSubmitting` (anti double-clic), référence idempotente `pendingOrderRef` conservée en cas de réessai, erreur explicite affichée si échec sans vider le panier ni rediriger. |

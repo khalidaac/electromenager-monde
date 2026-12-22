@@ -692,23 +692,10 @@ export async function updateOrderStatusInSupabase(params: {
 
   const currentOrder = rowToOrder(currentRow as Record<string, unknown>);
   const prevStatus = currentOrder.status;
+  const isCancelling = params.nextStatus === "annulee" && prevStatus !== "annulee";
 
-  // Restore stock if cancelling an active non-cancelled order
-  if (params.nextStatus === "annulee" && prevStatus !== "annulee") {
-    for (const item of currentOrder.items) {
-      if (!item.product?.id) continue;
-      await adjustStockInSupabase(
-        item.product.id,
-        Math.max(1, item.quantity),
-        "order_cancelled",
-        currentOrder.reference,
-        `Annulation commande ${currentOrder.reference}`,
-        params.changedBy ?? "admin"
-      );
-    }
-  }
-
-  const { error: updErr } = await supabase
+  // Update order status first with atomic guard on cancellation to prevent double stock restoration
+  let updateQuery = supabase
     .from("admin_orders")
     .update({
       status: params.nextStatus,
@@ -717,9 +704,39 @@ export async function updateOrderStatusInSupabase(params: {
     })
     .eq("id", params.orderId);
 
+  if (isCancelling) {
+    updateQuery = updateQuery.neq("status", "annulee");
+  }
+
+  const { data: updatedRows, error: updErr } = await updateQuery.select("id");
+
   if (updErr) {
     if (isSchemaMissingError(updErr)) return { ok: false, schemaMissing: true, error: updErr.message };
     return { ok: false, error: updErr.message };
+  }
+
+  // Restore stock ONCE only if this request actually transitioned the order into "annulee"
+  if (isCancelling && Array.isArray(updatedRows) && updatedRows.length > 0) {
+    const { data: existingRestore } = await supabase
+      .from("stock_movements")
+      .select("id")
+      .eq("reason", "order_cancelled")
+      .eq("reference_id", currentOrder.reference)
+      .limit(1);
+
+    if (!existingRestore || existingRestore.length === 0) {
+      for (const item of currentOrder.items) {
+        if (!item.product?.id) continue;
+        await adjustStockInSupabase(
+          item.product.id,
+          Math.max(1, item.quantity),
+          "order_cancelled",
+          currentOrder.reference,
+          `Annulation commande ${currentOrder.reference}`,
+          params.changedBy ?? "admin"
+        );
+      }
+    }
   }
 
   const { data: refreshed } = await supabase
