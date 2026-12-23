@@ -366,7 +366,12 @@
     "validUntil": "صالح حتى {date}",
     "copyCode": "نسخ الكود",
     "copied": "تم نسخ الكود!",
-    "saveAmount": "وفّر {amount}"
+    "saveAmount": "وفّر {amount}",
+    "catFridge": "التبريد",
+    "catWash": "الغسيل",
+    "catKitchen": "الطبخ",
+    "catAc": "التكييف",
+    "catTv": "التلفزيونات"
   },
   "SearchPage": {
     "title": "البحث في الكتالوج",
@@ -1342,7 +1347,10 @@
       "editModal": "تعديل العرض",
       "newModal": "عرض ترويجي جديد",
       "linkProductLabel": "ربط بمنتج حالي (اختياري)",
-      "freeOfferOpt": "-- عرض حر / يدوي --",
+      "selectCategoryLabel": "فئة المنتج *",
+      "allCategoriesOpt": "-- اختر فئة --",
+      "selectProductLabel": "المنتج المراد عمل عرض له *",
+      "freeOfferOpt": "-- اختر منتجاً --",
       "offerTitleReq": "عنوان العرض *",
       "promoCatLabel": "قسم العرض",
       "originalPriceReq": "السعر الأصلي (دج) *",

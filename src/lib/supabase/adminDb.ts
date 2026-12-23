@@ -3,7 +3,7 @@ import type { ConfirmedOrderRecord } from "@/data/orderConfirmation";
 import { convertDAToEUR, DEFAULT_EUR_TO_DA_RATE, getPaymentMethodLabel } from "@/data/currency";
 import type { TrackedOrderView } from "@/data/orderTracking";
 import { convertConfirmedOrderToAdminOrder } from "@/lib/admin/repository";
-import { createInitialAdminSnapshot, DEFAULT_ADMIN_SETTINGS } from "@/lib/admin/seed";
+import { DEFAULT_ADMIN_SETTINGS } from "@/lib/admin/seed";
 import type {
   AdminDatabaseSnapshot,
   AdminOrder,
@@ -268,18 +268,7 @@ export async function fetchSnapshotFromSupabase(): Promise<
     return { status: "error", error: first.message };
   }
 
-  const isEmptyDb =
-    (prodRes.data?.length ?? 0) === 0 &&
-    (catRes.data?.length ?? 0) === 0 &&
-    (brandRes.data?.length ?? 0) === 0;
-
-  if (isEmptyDb) {
-    const seed = createInitialAdminSnapshot();
-    const seedRes = await upsertSnapshotToSupabase(seed, false);
-    if (seedRes.schemaMissing) return { status: "schema_missing" };
-    if (!seedRes.ok) return { status: "error", error: seedRes.error ?? "Seed failed" };
-    return { status: "ok", snapshot: seed, seeded: true };
-  }
+  // Do not auto-seed demo data when the database is intentionally empty.
 
   // Enrich orders with relational statusHistory & payments, and promotions with productIds
   const [histRes, payRes, ppRes] = await Promise.all([

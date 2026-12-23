@@ -366,7 +366,12 @@
     "validUntil": "Valable jusqu'au {date}",
     "copyCode": "Copier le code",
     "copied": "Code copié !",
-    "saveAmount": "Économisez {amount}"
+    "saveAmount": "Économisez {amount}",
+    "catFridge": "Froid",
+    "catWash": "Lavage",
+    "catKitchen": "Cuisson",
+    "catAc": "Climatisation",
+    "catTv": "TV"
   },
   "SearchPage": {
     "title": "Recherche dans le catalogue",
@@ -1342,7 +1347,10 @@
       "editModal": "Modifier la promotion",
       "newModal": "Nouvelle offre promotionnelle",
       "linkProductLabel": "Lier un produit existant (optionnel)",
-      "freeOfferOpt": "-- Offre libre / manuelle --",
+      "selectCategoryLabel": "Catégorie du produit *",
+      "allCategoriesOpt": "-- Choisir une catégorie --",
+      "selectProductLabel": "Produit à mettre en promotion *",
+      "freeOfferOpt": "-- Choisir un produit --",
       "offerTitleReq": "Titre de l'offre *",
       "promoCatLabel": "Rayon promo",
       "originalPriceReq": "Prix initial (DA) *",

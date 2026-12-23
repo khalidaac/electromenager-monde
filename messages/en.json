@@ -366,7 +366,12 @@
     "validUntil": "Valid until {date}",
     "copyCode": "Copy code",
     "copied": "Code copied!",
-    "saveAmount": "Save {amount}"
+    "saveAmount": "Save {amount}",
+    "catFridge": "Cooling",
+    "catWash": "Laundry",
+    "catKitchen": "Cooking",
+    "catAc": "Air Conditioning",
+    "catTv": "TV"
   },
   "SearchPage": {
     "title": "Search the Catalog",
@@ -1342,7 +1347,10 @@
       "editModal": "Edit Promotion",
       "newModal": "New Promotional Deal",
       "linkProductLabel": "Link an existing product (optional)",
-      "freeOfferOpt": "-- Custom / Manual deal --",
+      "selectCategoryLabel": "Product Category *",
+      "allCategoriesOpt": "-- Select a category --",
+      "selectProductLabel": "Product to promote *",
+      "freeOfferOpt": "-- Select a product --",
       "offerTitleReq": "Deal Title *",
       "promoCatLabel": "Promo Section",
       "originalPriceReq": "Original Price (DZD) *",

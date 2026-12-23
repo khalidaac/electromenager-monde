@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Edit3, Languages, Percent, Plus, Save, Trash2, X } from "lucide-react";
+import { Edit3, Percent, Plus, Save, Trash2, X } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { ImageUploadField } from "@/components/admin/ImageUploadField";
 import { useAdmin } from "@/lib/admin/AdminContext";
@@ -10,6 +10,7 @@ import { useAdminI18n } from "@/lib/admin/AdminI18nContext";
 import type { AdminPromotion } from "@/lib/admin/types";
 import {
   formatLocalizedPriceDA,
+  localizeCategory,
   localizeProduct,
   localizePromotion,
 } from "@/lib/i18n/localize";
@@ -18,10 +19,89 @@ import { resolveProductWarranty } from "@/data/warranty";
 import { slugifyFR } from "@/lib/admin/utils";
 import type { LocalizedEntityContent } from "@/types/ecommerce";
 
+function inferPromoCategoryKey(slug?: string | null): PromoCategoryKey {
+  const s = (slug ?? "").toLowerCase();
+  if (s.includes("tv") || s.includes("tele")) return "tv";
+  if (s.includes("lav") || s.includes("machine") || s.includes("vaisselle")) return "lavage";
+  if (s.includes("clim") || s.includes("air") && !s.includes("fryer")) return "climatisation";
+  if (
+    s.includes("cuiss") ||
+    s.includes("cuisin") ||
+    s.includes("four") ||
+    s.includes("micro") ||
+    s.includes("petit") ||
+    s.includes("fryer")
+  ) {
+    return "cuisson";
+  }
+  return "froid";
+}
+
+function formatLocalDateISO(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function isoToDisplayDate(iso?: string): string {
+  if (!iso) return "";
+  const match = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return iso;
+  return `${match[3]}/${match[2]}/${match[1]}`;
+}
+
+function formatDateInputMask(raw: string): string {
+  const digits = raw.replace(/\D/g, "").slice(0, 8);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+}
+
+function parseDisplayDateToISO(display: string): string | null {
+  const trimmed = display.trim();
+  const frMatch = trimmed.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (frMatch) {
+    const day = Number(frMatch[1]);
+    const month = Number(frMatch[2]);
+    const year = Number(frMatch[3]);
+    const dt = new Date(year, month - 1, day);
+    if (
+      dt.getFullYear() === year &&
+      dt.getMonth() === month - 1 &&
+      dt.getDate() === day
+    ) {
+      return `${frMatch[3]}-${frMatch[2]}-${frMatch[1]}`;
+    }
+    return null;
+  }
+  const isoMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (isoMatch) return trimmed;
+  return null;
+}
+
+function getTodayISO(): string {
+  return formatLocalDateISO(new Date());
+}
+
+function addDaysToISO(baseISO: string, days: number): string {
+  const m = baseISO.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const d = m
+    ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+    : new Date();
+  d.setDate(d.getDate() + days);
+  return formatLocalDateISO(d);
+}
+
+function getDefaultEndISO(): string {
+  return addDaysToISO(getTodayISO(), 30);
+}
+
 export default function AdminPromotionsPage() {
   const {
     promotions,
     products,
+    categories,
     createPromotion,
     updatePromotion,
     deletePromotion,
@@ -32,7 +112,6 @@ export default function AdminPromotionsPage() {
   const tCommon = useTranslations("Admin.common");
   const tPromoCats = useTranslations("PromotionsPage");
 
-  const [catFilter, setCatFilter] = useState<string>("all");
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<AdminPromotion | null>(null);
 
@@ -41,18 +120,20 @@ export default function AdminPromotionsPage() {
   const [titleAr, setTitleAr] = useState("");
   const [brand, setBrand] = useState("SAMSUNG");
   const [categoryKey, setCategoryKey] = useState<PromoCategoryKey>("froid");
+  const [selectedCategorySlug, setSelectedCategorySlug] = useState("");
   const [productId, setProductId] = useState("");
   const [originalPriceDA, setOriginalPriceDA] = useState("150000");
   const [promoPriceDA, setPromoPriceDA] = useState("125000");
   const [image, setImage] = useState("https://ik.imagekit.io/vcnui50e1l/images/cat-fridge.png");
-  const [startsAt, setStartsAt] = useState("2026-11-01");
-  const [endsAt, setEndsAt] = useState("2026-12-31");
+  const [startsAt, setStartsAt] = useState(() => isoToDisplayDate(getTodayISO()));
+  const [endsAt, setEndsAt] = useState(() => isoToDisplayDate(getDefaultEndISO()));
+  const [dateError, setDateError] = useState<string | null>(null);
   const [active, setActive] = useState(true);
 
-  const filtered = useMemo(() => {
-    if (catFilter === "all") return promotions;
-    return promotions.filter((p) => p.categoryKey === catFilter);
-  }, [promotions, catFilter]);
+  const modalProducts = useMemo(() => {
+    if (!selectedCategorySlug) return [];
+    return products.filter((p) => p.categorySlug === selectedCategorySlug);
+  }, [products, selectedCategorySlug]);
 
   const getPromoCatLabel = (key: PromoCategoryKey) => {
     if (key === "tv") return tPromoCats("catTv");
@@ -64,17 +145,23 @@ export default function AdminPromotionsPage() {
 
   const openCreate = () => {
     setEditing(null);
+    const defaultCat =
+      categories.find((c) => products.some((p) => p.categorySlug === c.slug)) ??
+      categories[0];
+    const defaultCatSlug = defaultCat?.slug ?? "";
     setTitle("");
     setTitleEn("");
     setTitleAr("");
     setBrand("SAMSUNG");
-    setCategoryKey("froid");
+    setCategoryKey(inferPromoCategoryKey(defaultCatSlug));
+    setSelectedCategorySlug(defaultCatSlug);
     setProductId("");
     setOriginalPriceDA("150000");
     setPromoPriceDA("125000");
     setImage("https://ik.imagekit.io/vcnui50e1l/images/cat-fridge.png");
-    setStartsAt("2026-11-26");
-    setEndsAt("2026-12-31");
+    setStartsAt(isoToDisplayDate(getTodayISO()));
+    setEndsAt(isoToDisplayDate(getDefaultEndISO()));
+    setDateError(null);
     setActive(true);
     setModalOpen(true);
   };
@@ -86,20 +173,46 @@ export default function AdminPromotionsPage() {
     setTitleAr(promo.translations?.ar?.title ?? promo.translations?.ar?.name ?? "");
     setBrand(promo.brand);
     setCategoryKey(promo.categoryKey);
-    setProductId(promo.productId ?? "");
+    const linked = promo.productId
+      ? products.find((p) => p.id === promo.productId)
+      : products.find(
+          (p) =>
+            p.name.trim().toLowerCase() === promo.title.trim().toLowerCase()
+        );
+    const fallbackCat = categories.find(
+      (c) => inferPromoCategoryKey(c.slug) === promo.categoryKey
+    );
+    setSelectedCategorySlug(linked?.categorySlug ?? fallbackCat?.slug ?? "");
+    setProductId(linked?.id ?? promo.productId ?? "");
     setOriginalPriceDA(String(promo.originalPriceDA));
     setPromoPriceDA(String(promo.promoPriceDA));
     setImage(promo.image);
-    setStartsAt(promo.startsAt);
-    setEndsAt(promo.endsAt);
+    const minDate = getTodayISO();
+    const safeStart = promo.startsAt && promo.startsAt >= minDate ? promo.startsAt : minDate;
+    const safeEnd = promo.endsAt && promo.endsAt >= safeStart ? promo.endsAt : getDefaultEndISO();
+    setStartsAt(isoToDisplayDate(safeStart));
+    setEndsAt(isoToDisplayDate(safeEnd));
+    setDateError(null);
     setActive(promo.active);
     setModalOpen(true);
+  };
+
+  const handleSelectCategory = (slug: string) => {
+    setSelectedCategorySlug(slug);
+    if (slug) {
+      setCategoryKey(inferPromoCategoryKey(slug));
+    }
+    setProductId("");
   };
 
   const handleLinkProduct = (id: string) => {
     setProductId(id);
     const prod = products.find((p) => p.id === id);
     if (!prod) return;
+    if (prod.categorySlug) {
+      setSelectedCategorySlug(prod.categorySlug);
+      setCategoryKey(inferPromoCategoryKey(prod.categorySlug));
+    }
     setTitle(prod.name);
     setTitleEn(prod.translations?.en?.name ?? "");
     setTitleAr(prod.translations?.ar?.name ?? "");
@@ -112,6 +225,18 @@ export default function AdminPromotionsPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const parsedStart = parseDisplayDateToISO(startsAt);
+    const parsedEnd = parseDisplayDateToISO(endsAt);
+    if (!parsedStart || !parsedEnd) {
+      setDateError("Format de date invalide (utilisez JJ/MM/AAAA).");
+      return;
+    }
+    if (parsedEnd < parsedStart) {
+      setDateError("La date de fin doit être supérieure ou égale à la date de début.");
+      return;
+    }
+    setDateError(null);
+
     const orig = Math.max(1000, Number(originalPriceDA) || 0);
     const promo = Math.max(500, Math.min(orig, Number(promoPriceDA) || 0));
     const discountPercent = Math.max(1, Math.round(((orig - promo) / orig) * 100));
@@ -146,20 +271,30 @@ export default function AdminPromotionsPage() {
     const linkedProduct = productId
       ? products.find((p) => p.id === productId)
       : undefined;
+    const resolvedTitle = (linkedProduct?.name || title).trim();
+    const resolvedBrand = (linkedProduct?.brand || brand).trim().toUpperCase();
+    const resolvedCategoryKey = linkedProduct?.categorySlug
+      ? inferPromoCategoryKey(linkedProduct.categorySlug)
+      : selectedCategorySlug
+        ? inferPromoCategoryKey(selectedCategorySlug)
+        : categoryKey;
+    const resolvedCatObj = PROMO_CATEGORIES.find(
+      (c) => c.key === resolvedCategoryKey
+    );
     const warrantyInfo = resolveProductWarranty(
       linkedProduct ?? {
-        brand: brand.trim(),
-        brandSlug: slugifyFR(brand.trim()),
+        brand: resolvedBrand,
+        brandSlug: slugifyFR(resolvedBrand),
       },
       "fr"
     );
 
     const payload = {
-      title: title.trim(),
-      brand: brand.trim().toUpperCase(),
-      productId: productId || undefined,
-      categoryKey,
-      categoryName: catObj?.label ?? "Froid",
+      title: resolvedTitle,
+      brand: resolvedBrand,
+      productId: linkedProduct?.id || productId || undefined,
+      categoryKey: resolvedCategoryKey,
+      categoryName: resolvedCatObj?.label ?? catObj?.label ?? "Froid",
       originalPriceDA: orig,
       promoPriceDA: promo,
       discountPercent,
@@ -170,8 +305,8 @@ export default function AdminPromotionsPage() {
         warrantyInfo.badgeLabel,
         "Livraison 58 Wilayas",
       ],
-      startsAt,
-      endsAt,
+      startsAt: parsedStart,
+      endsAt: parsedEnd,
       active,
       isDemo: false,
       translations,
@@ -201,35 +336,13 @@ export default function AdminPromotionsPage() {
       }
     >
       <div className="mb-5 flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-2xs">
-        <button
-          type="button"
-          onClick={() => setCatFilter("all")}
-          className={`rounded-xl px-3.5 py-1.5 text-xs font-bold cursor-pointer ${
-            catFilter === "all"
-              ? "bg-[#0B1528] text-white"
-              : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-          }`}
-        >
+        <span className="rounded-xl bg-[#0B1528] px-3.5 py-1.5 text-xs font-bold text-white">
           {t("allPromos", { count: promotions.length })}
-        </button>
-        {PROMO_CATEGORIES.map((cat) => (
-          <button
-            key={cat.key}
-            type="button"
-            onClick={() => setCatFilter(cat.key)}
-            className={`rounded-xl px-3.5 py-1.5 text-xs font-bold cursor-pointer ${
-              catFilter === cat.key
-                ? "bg-[#0B1528] text-white"
-                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-            }`}
-          >
-            {getPromoCatLabel(cat.key)}
-          </button>
-        ))}
+        </span>
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {filtered.map((promo) => {
+        {promotions.map((promo) => {
           const localizedPromo = localizePromotion(promo, adminLocale);
           return (
             <div
@@ -337,91 +450,51 @@ export default function AdminPromotionsPage() {
             </div>
 
             <form onSubmit={handleSubmit} className="mt-4 space-y-3.5 text-xs">
-              <div>
-                <label className="mb-1 block font-bold text-[#0B1528]">
-                  {t("linkProductLabel")}
-                </label>
-                <select
-                  value={productId}
-                  onChange={(e) => handleLinkProduct(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-[#0B1528]"
-                >
-                  <option value="">{t("freeOfferOpt")}</option>
-                  {products.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {localizeProduct(p, adminLocale).name} (
-                      {formatLocalizedPriceDA(p.priceDA, adminLocale)})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="sm:col-span-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
                   <label className="mb-1 block font-bold text-[#0B1528]">
-                    {t("offerTitleReq")}
+                    {t("selectCategoryLabel")}
                   </label>
-                  <input
-                    type="text"
+                  <select
                     required
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-[#0B1528]"
-                  />
+                    value={selectedCategorySlug}
+                    onChange={(e) => handleSelectCategory(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-[#0B1528]"
+                  >
+                    <option value="">{t("allCategoriesOpt")}</option>
+                    {categories.map((cat) => {
+                      const count = products.filter(
+                        (p) => p.categorySlug === cat.slug
+                      ).length;
+                      return (
+                        <option key={cat.id} value={cat.slug}>
+                          {localizeCategory(cat, adminLocale).name} ({count})
+                        </option>
+                      );
+                    })}
+                  </select>
                 </div>
                 <div>
                   <label className="mb-1 block font-bold text-[#0B1528]">
-                    {t("promoCatLabel")}
+                    {t("selectProductLabel")}
                   </label>
                   <select
-                    value={categoryKey}
-                    onChange={(e) => setCategoryKey(e.target.value as PromoCategoryKey)}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-[#0B1528]"
+                    required
+                    disabled={!selectedCategorySlug || modalProducts.length === 0}
+                    value={productId}
+                    onChange={(e) => handleLinkProduct(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-[#0B1528] disabled:bg-slate-100 disabled:text-slate-400"
                   >
-                    {PROMO_CATEGORIES.map((c) => (
-                      <option key={c.key} value={c.key}>
-                        {getPromoCatLabel(c.key)}
+                    <option value="">{t("freeOfferOpt")}</option>
+                    {modalProducts.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {localizeProduct(p, adminLocale).name} (
+                        {formatLocalizedPriceDA(p.priceDA, adminLocale)})
                       </option>
                     ))}
                   </select>
                 </div>
               </div>
-
-              <details className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3">
-                <summary className="flex cursor-pointer items-center gap-2 font-bold text-[#0B1528]">
-                  <Languages className="h-4 w-4 text-emerald-600" />
-                  <span>{tCommon("translationsTitle")}</span>
-                </summary>
-                <p className="mt-1 text-[11px] text-slate-500">
-                  {tCommon("fallbackHint")}
-                </p>
-                <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1 block text-[11px] font-bold text-slate-700">
-                      {tCommon("nameEn")}
-                    </label>
-                    <input
-                      type="text"
-                      dir="ltr"
-                      value={titleEn}
-                      onChange={(e) => setTitleEn(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#0B1528]"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] font-bold text-slate-700">
-                      {tCommon("nameAr")}
-                    </label>
-                    <input
-                      type="text"
-                      dir="rtl"
-                      value={titleAr}
-                      onChange={(e) => setTitleAr(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#0B1528]"
-                    />
-                  </div>
-                </div>
-              </details>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
@@ -460,25 +533,62 @@ export default function AdminPromotionsPage() {
                     {t("startsAt")}
                   </label>
                   <input
-                    type="date"
+                    type="text"
+                    inputMode="numeric"
                     dir="ltr"
+                    required
+                    maxLength={10}
+                    placeholder="JJ/MM/AAAA"
                     value={startsAt}
-                    onChange={(e) => setStartsAt(e.target.value)}
+                    onChange={(e) => {
+                      setDateError(null);
+                      setStartsAt(formatDateInputMask(e.target.value));
+                    }}
                     className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-[#0B1528]"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block font-bold text-[#0B1528]">
-                    {t("endsAt")}
-                  </label>
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <label className="font-bold text-[#0B1528]">
+                      {t("endsAt")}
+                    </label>
+                    <div className="flex items-center gap-1">
+                      {[7, 15, 30].map((days) => (
+                        <button
+                          key={days}
+                          type="button"
+                          onClick={() => {
+                            const base = parseDisplayDateToISO(startsAt) ?? getTodayISO();
+                            setDateError(null);
+                            setEndsAt(isoToDisplayDate(addDaysToISO(base, days)));
+                          }}
+                          className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 cursor-pointer"
+                        >
+                          +{days}j
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   <input
-                    type="date"
+                    type="text"
+                    inputMode="numeric"
                     dir="ltr"
+                    required
+                    maxLength={10}
+                    placeholder="JJ/MM/AAAA"
                     value={endsAt}
-                    onChange={(e) => setEndsAt(e.target.value)}
+                    onChange={(e) => {
+                      setDateError(null);
+                      setEndsAt(formatDateInputMask(e.target.value));
+                    }}
                     className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-[#0B1528]"
                   />
                 </div>
+                {dateError && (
+                  <p className="sm:col-span-2 text-xs font-semibold text-rose-600">
+                    {dateError}
+                  </p>
+                )}
               </div>
 
               <ImageUploadField

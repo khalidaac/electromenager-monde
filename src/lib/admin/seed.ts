@@ -388,6 +388,20 @@ function buildDemoCustomers(orders: AdminOrder[]): AdminCustomer[] {
   return Array.from(byPhone.values());
 }
 
+export function createEmptyAdminSnapshot(): AdminDatabaseSnapshot {
+  return {
+    version: 2,
+    orders: [],
+    products: [],
+    categories: [],
+    brands: [],
+    promotions: [],
+    customers: [],
+    settings: DEFAULT_ADMIN_SETTINGS,
+    updatedAtISO: new Date().toISOString(),
+  };
+}
+
 export function createInitialAdminSnapshot(): AdminDatabaseSnapshot {
   const products = buildInitialProducts();
   const categories = buildInitialCategories();

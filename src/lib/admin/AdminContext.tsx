@@ -10,7 +10,7 @@ import React, {
 } from "react";
 import { adminAuthService } from "./auth";
 import { adminRepository } from "./repository";
-import { createInitialAdminSnapshot } from "./seed";
+import { createEmptyAdminSnapshot } from "./seed";
 import type {
   AdminBrand,
   AdminCategory,
@@ -113,7 +113,7 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   const [supabaseStatus, setSupabaseStatus] = useState<SupabaseSyncStatus>("connecting");
   const [session, setSession] = useState<AdminSession | null>(null);
   const [snapshot, setSnapshot] = useState<AdminDatabaseSnapshot>(() =>
-    createInitialAdminSnapshot()
+    createEmptyAdminSnapshot()
   );
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 

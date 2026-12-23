@@ -5,7 +5,7 @@ import {
 } from "@/data/orderConfirmation";
 import { resolveProductWarranty } from "@/data/warranty";
 import { toImageKitUrl } from "@/lib/imagekit";
-import { createInitialAdminSnapshot } from "./seed";
+import { createEmptyAdminSnapshot, createInitialAdminSnapshot } from "./seed";
 import type { AdminDatabaseSnapshot, AdminOrder } from "./types";
 
 const ADMIN_DB_STORAGE_KEY = "em_monde_admin_db_v1";
@@ -109,7 +109,7 @@ export function convertConfirmedOrderToAdminOrder(
 
 class LocalStorageAdminRepository implements AdminDataRepository {
   loadSnapshot(): AdminDatabaseSnapshot {
-    const fallback = createInitialAdminSnapshot();
+    const fallback = createEmptyAdminSnapshot();
     if (typeof window === "undefined") return fallback;
 
     let snapshot = fallback;
