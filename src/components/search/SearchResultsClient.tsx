@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { Link, useRouter } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
-import { normalizeSearchText, searchCatalog } from "@/data/search";
+import { normalizeSearchText } from "@/data/search";
 import { useCatalog } from "@/context/CatalogContext";
 import { useStore } from "@/context/StoreContext";
 import {
@@ -32,7 +32,11 @@ export function SearchResultsClient() {
   const initialQuery = searchParams?.get("q") ?? "";
   const [localQuery, setLocalQuery] = useState(initialQuery);
   const { addToCart, setSearchQuery } = useStore();
-  const { products: liveProducts, isLiveConnected } = useCatalog();
+  const {
+    products: liveProducts,
+    allCategories: liveCategories,
+    allOfficialBrands: liveBrands,
+  } = useCatalog();
 
   useEffect(() => {
     setLocalQuery(initialQuery);
@@ -40,24 +44,48 @@ export function SearchResultsClient() {
   }, [initialQuery, setSearchQuery]);
 
   const results = useMemo(() => {
-    const base = searchCatalog(localQuery);
-    if (!isLiveConnected || liveProducts.length === 0) return base;
     const norm = normalizeSearchText(localQuery);
-    const liveBySlug = new Map(liveProducts.map((p) => [p.slug, p]));
-    const updatedProducts = base.products.map((p) => liveBySlug.get(p.slug) ?? p);
-    const existingSlugs = new Set(updatedProducts.map((p) => p.slug));
-    if (norm) {
-      for (const lp of liveProducts) {
-        if (existingSlugs.has(lp.slug)) continue;
-        const hay = normalizeSearchText(`${lp.name} ${lp.brand} ${lp.categoryName} ${lp.slug}`);
-        if (hay.includes(norm)) {
-          updatedProducts.push(lp);
-          existingSlugs.add(lp.slug);
-        }
-      }
+    if (!norm) {
+      return {
+        categories: [] as typeof liveCategories,
+        brands: [] as Array<{ id: string; slug: string; name: string; subtitle: string; href: string }>,
+        products: [] as typeof liveProducts,
+      };
     }
-    return { ...base, products: updatedProducts };
-  }, [localQuery, isLiveConnected, liveProducts]);
+
+    const matchedCategories = liveCategories.filter((c) => {
+      const loc = localizeCategory(c, locale);
+      const hay = normalizeSearchText(`${c.name} ${loc.name} ${c.slug}`);
+      return hay.includes(norm);
+    });
+
+    const matchedBrands = liveBrands
+      .filter((b) => {
+        const hay = normalizeSearchText(`${b.displayName} ${b.wordmark} ${b.slug}`);
+        return hay.includes(norm);
+      })
+      .map((b) => ({
+        id: b.id,
+        slug: b.slug,
+        name: b.displayName,
+        subtitle: b.wordmark,
+        href: `/marques/${b.slug}`,
+      }));
+
+    const matchedProducts = liveProducts.filter((p) => {
+      const loc = localizeProduct(p, locale);
+      const hay = normalizeSearchText(
+        `${p.name} ${loc.name} ${p.brand} ${p.categoryName} ${p.slug}`
+      );
+      return hay.includes(norm);
+    });
+
+    return {
+      categories: matchedCategories,
+      brands: matchedBrands,
+      products: matchedProducts,
+    };
+  }, [localQuery, liveProducts, liveCategories, liveBrands, locale]);
 
   const quickChips = useMemo(() => {
     const labelCat = (slug: string, fr: string) =>

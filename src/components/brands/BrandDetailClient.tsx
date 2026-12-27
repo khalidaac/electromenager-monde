@@ -21,10 +21,16 @@ import {
 } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
-import type { BrandCategoryTab, BrandCatalogItem, BrandDetailConfig } from "@/data/brandDetails";
+import type {
+  BrandCategoryTab,
+  BrandCatalogItem,
+  BrandDetailConfig,
+  BrandOfferItem,
+} from "@/data/brandDetails";
 import { toStoreProduct } from "@/data/brandDetails";
 import { formatLocalizedPriceDA } from "@/lib/i18n/localize";
 import { useStore } from "@/context/StoreContext";
+import { useCatalog } from "@/context/CatalogContext";
 import { BrandLogoMark } from "./BrandLogoMark";
 import { resolveProductWarranty } from "@/data/warranty";
 
@@ -50,17 +56,58 @@ export function BrandDetailClient({ config }: { config: BrandDetailConfig }) {
   const tCommon = useTranslations("Common");
   const tCart = useTranslations("Cart");
   const locale = useLocale() as AppLocale;
-  const { brand, heroBadge, heroTitle, heroDescription, heroImage, categories, products, offers, otherBrands } =
+  const { brand, heroBadge, heroTitle, heroDescription, heroImage, categories, otherBrands } =
     config;
   const { addToCart } = useStore();
+  const { adminProducts, adminPromotions } = useCatalog();
+
+  const liveProducts = useMemo<BrandCatalogItem[]>(() => {
+    return adminProducts
+      .filter((p) => p.brandSlug === brand.slug)
+      .map((p) => ({
+        id: p.id,
+        name: p.name,
+        brandName: p.brand,
+        brandSlug: p.brandSlug,
+        categorySlug: p.categorySlug,
+        specsLine: (p.highlights ?? []).slice(0, 3).join(" • "),
+        topBadge: p.badgeLabel || p.categoryName,
+        topBadgeTone: p.isPromo ? "emerald" : "neutral",
+        stockLabel: p.inStock && p.stockQuantity > 0 ? "En stock" : "Rupture de stock",
+        cashPriceDZD: p.priceDA,
+        installmentPriceDZD: Math.round(p.priceDA * 1.25),
+        image: p.image,
+      }));
+  }, [adminProducts, brand.slug]);
+
+  const offers = useMemo<BrandOfferItem[]>(() => {
+    return adminPromotions
+      .filter(
+        (pr) =>
+          pr.brand.toLowerCase() === brand.displayName.toLowerCase() ||
+          pr.brand.toLowerCase() === brand.slug
+      )
+      .map((pr) => ({
+        id: pr.id,
+        badge: `-${pr.discountPercent}%`,
+        badgeTone: "red",
+        departmentLabel: pr.categoryName,
+        name: pr.title,
+        specsLine: (pr.highlights ?? []).slice(0, 3).join(" • "),
+        cashPriceDZD: pr.promoPriceDA,
+        installmentPriceDZD: Math.round(pr.promoPriceDA * 1.25),
+        image: pr.image,
+        categorySlug: pr.categoryKey,
+      }));
+  }, [adminPromotions, brand.displayName, brand.slug]);
 
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [quickViewItem, setQuickViewItem] = useState<BrandCatalogItem | null>(null);
 
   const visibleProducts = useMemo(() => {
-    if (!selectedCategory) return products;
-    return products.filter((p) => p.categorySlug === selectedCategory);
-  }, [products, selectedCategory]);
+    if (!selectedCategory) return liveProducts;
+    return liveProducts.filter((p) => p.categorySlug === selectedCategory);
+  }, [liveProducts, selectedCategory]);
 
   const handleQuickAdd = (item: BrandCatalogItem | (typeof offers)[number]) => {
     addToCart(toStoreProduct(item, brand));
@@ -188,7 +235,7 @@ export function BrandDetailClient({ config }: { config: BrandDetailConfig }) {
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />
-              Afficher tout ({products.length})
+              Afficher tout ({liveProducts.length})
             </button>
           )}
         </div>

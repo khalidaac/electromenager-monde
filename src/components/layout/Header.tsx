@@ -23,8 +23,7 @@ import { LanguageSwitcher } from "./LanguageSwitcher";
 import { useStore } from "@/context/StoreContext";
 import { useCatalog } from "@/context/CatalogContext";
 import { useCustomerAuth } from "@/context/CustomerAuthContext";
-import { ALL_CATEGORIES } from "@/data/catalog";
-import { normalizeSearchText, resolveDirectSearchRoute, searchCatalog } from "@/data/search";
+import { normalizeSearchText, resolveDirectSearchRoute } from "@/data/search";
 import {
   formatLocalizedPriceDA,
   localizeCategory,
@@ -57,7 +56,11 @@ export function Header() {
     addToCart,
   } = useStore();
   const { user, profile } = useCustomerAuth();
-  const { products: liveProducts, isLiveConnected } = useCatalog();
+  const {
+    products: liveProducts,
+    allCategories: liveCategories,
+    allOfficialBrands: liveBrands,
+  } = useCatalog();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchFocused, setSearchFocused] = useState(false);
@@ -80,27 +83,50 @@ export function Header() {
   }, []);
 
   const searchResults = useMemo(() => {
-    const base = searchCatalog(searchQuery);
-    if (!isLiveConnected || liveProducts.length === 0) return base;
     const norm = normalizeSearchText(searchQuery);
-    const liveBySlug = new Map(liveProducts.map((p) => [p.slug, p]));
-    const updatedProducts = base.products.map((p) => liveBySlug.get(p.slug) ?? p);
-    const existingSlugs = new Set(updatedProducts.map((p) => p.slug));
-    if (norm) {
-      for (const lp of liveProducts) {
-        if (existingSlugs.has(lp.slug)) continue;
-        const hay = normalizeSearchText(`${lp.name} ${lp.brand} ${lp.categoryName} ${lp.slug}`);
-        if (hay.includes(norm)) {
-          updatedProducts.push(lp);
-          existingSlugs.add(lp.slug);
-        }
-      }
+    if (!norm) {
+      return {
+        categories: [] as typeof liveCategories,
+        brands: [] as Array<{ id: string; slug: string; name: string; href: string }>,
+        products: [] as typeof liveProducts,
+      };
     }
-    return { ...base, products: updatedProducts };
-  }, [searchQuery, isLiveConnected, liveProducts]);
+
+    const matchedCategories = liveCategories.filter((c) => {
+      const loc = localizeCategory(c, locale);
+      const hay = normalizeSearchText(`${c.name} ${loc.name} ${c.slug}`);
+      return hay.includes(norm);
+    });
+
+    const matchedBrands = liveBrands
+      .filter((b) => {
+        const hay = normalizeSearchText(`${b.displayName} ${b.wordmark} ${b.slug}`);
+        return hay.includes(norm);
+      })
+      .map((b) => ({
+        id: b.id,
+        slug: b.slug,
+        name: b.displayName,
+        href: `/marques/${b.slug}`,
+      }));
+
+    const matchedProducts = liveProducts.filter((p) => {
+      const loc = localizeProduct(p, locale);
+      const hay = normalizeSearchText(
+        `${p.name} ${loc.name} ${p.brand} ${p.categoryName} ${p.slug}`
+      );
+      return hay.includes(norm);
+    });
+
+    return {
+      categories: matchedCategories,
+      brands: matchedBrands,
+      products: matchedProducts,
+    };
+  }, [searchQuery, liveProducts, liveCategories, liveBrands, locale]);
   const localizedCategories = useMemo(
-    () => ALL_CATEGORIES.map((c) => localizeCategory(c, locale)),
-    [locale]
+    () => liveCategories.map((c) => localizeCategory(c, locale)),
+    [liveCategories, locale]
   );
 
   const totalSearchHits =

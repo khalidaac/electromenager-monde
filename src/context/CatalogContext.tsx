@@ -1,8 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { ALL_BRANDS, ALL_CATEGORIES, BRANDS, CATEGORIES, PRODUCTS } from "@/data/catalog";
-import { PROMO_ITEMS, type PromoCategoryKey, type PromoItem } from "@/data/promotions";
+import type { PromoCategoryKey, PromoItem } from "@/data/promotions";
 import { adminRepository } from "@/lib/admin/repository";
 import type { AdminBrand, AdminCategory, AdminProduct, AdminPromotion, AdminSettings } from "@/lib/admin/types";
 import type { Brand, Category, OfficialBrand, Product } from "@/types/ecommerce";
@@ -126,13 +125,13 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
         if (!active || !data?.connected) return;
 
         setIsLiveConnected(true);
-        if (Array.isArray(data.products) && data.products.length > 0) {
+        if (Array.isArray(data.products)) {
           setAdminProducts(data.products);
         }
-        if (Array.isArray(data.categories) && data.categories.length > 0) {
+        if (Array.isArray(data.categories)) {
           setAdminCategories(data.categories);
         }
-        if (Array.isArray(data.brands) && data.brands.length > 0) {
+        if (Array.isArray(data.brands)) {
           setAdminBrands(data.brands);
         }
         if (Array.isArray(data.promotions)) {
@@ -153,23 +152,19 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const products = useMemo<Product[]>(() => {
-    if (!isLiveConnected || adminProducts.length === 0) return PRODUCTS;
     return adminProducts.map(mapAdminProductToStore);
-  }, [isLiveConnected, adminProducts]);
+  }, [adminProducts]);
 
   const allCategories = useMemo<Category[]>(() => {
-    if (!isLiveConnected || adminCategories.length === 0) return ALL_CATEGORIES;
     return adminCategories.map(mapAdminCategoryToStore);
-  }, [isLiveConnected, adminCategories]);
+  }, [adminCategories]);
 
   const categories = useMemo<Category[]>(() => {
-    if (!isLiveConnected || adminCategories.length === 0) return CATEGORIES;
     const featured = adminCategories.filter((c) => c.featured);
     return (featured.length > 0 ? featured : adminCategories).map(mapAdminCategoryToStore);
-  }, [isLiveConnected, adminCategories]);
+  }, [adminCategories]);
 
   const allOfficialBrands = useMemo<OfficialBrand[]>(() => {
-    if (!isLiveConnected || adminBrands.length === 0) return ALL_BRANDS;
     return adminBrands.map((b) => ({
       id: b.id,
       slug: b.slug,
@@ -180,10 +175,9 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
       translations: b.translations,
       styleVariant: b.styleVariant,
     }));
-  }, [isLiveConnected, adminBrands]);
+  }, [adminBrands]);
 
   const promoItems = useMemo<PromoItem[]>(() => {
-    if (!isLiveConnected || adminPromotions.length === 0) return PROMO_ITEMS;
     const validKeys: PromoCategoryKey[] = ["froid", "lavage", "cuisson", "climatisation", "tv"];
     return adminPromotions.map((pr) => ({
       id: pr.id,
@@ -199,10 +193,9 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
       image: pr.image,
       highlights: pr.highlights,
     }));
-  }, [isLiveConnected, adminPromotions]);
+  }, [adminPromotions]);
 
   const brands = useMemo<Brand[]>(() => {
-    if (!isLiveConnected || adminBrands.length === 0) return BRANDS;
     const countMap = new Map<string, number>();
     for (const p of adminProducts) {
       countMap.set(p.brandSlug, (countMap.get(p.brandSlug) ?? 0) + 1);
@@ -211,7 +204,7 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
     return (featured.length > 0 ? featured : adminBrands).map((b) =>
       mapAdminBrandToStore(b, countMap)
     );
-  }, [isLiveConnected, adminBrands, adminProducts]);
+  }, [adminBrands, adminProducts]);
 
   const productBySlug = useMemo(() => {
     const map = new Map<string, AdminProduct>();
@@ -258,12 +251,12 @@ export function useCatalog(): CatalogContextValue {
   if (!ctx) {
     return {
       isLiveConnected: false,
-      products: PRODUCTS,
-      categories: CATEGORIES,
-      allCategories: ALL_CATEGORIES,
-      brands: BRANDS,
-      allOfficialBrands: ALL_BRANDS,
-      promoItems: PROMO_ITEMS,
+      products: [],
+      categories: [],
+      allCategories: [],
+      brands: [],
+      allOfficialBrands: [],
+      promoItems: [],
       adminProducts: [],
       adminPromotions: [],
       settings: null,

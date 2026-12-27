@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { ImagePlus, Languages, Loader2, Plus, Save, Trash2, Upload, X } from "lucide-react";
+import { ImagePlus, Loader2, Plus, Save, Trash2, Upload, X } from "lucide-react";
 import { useAdmin } from "@/lib/admin/AdminContext";
 import { useAdminI18n } from "@/lib/admin/AdminI18nContext";
 import type { AdminProduct } from "@/lib/admin/types";
@@ -13,13 +13,7 @@ import {
   resolveProductWarranty,
 } from "@/data/warranty";
 import { localizeCategory } from "@/lib/i18n/localize";
-import type {
-  BrandOrigin,
-  LocalizedEntityContent,
-  ProductBadge,
-  WarrantyDurationUnit,
-  WarrantyType,
-} from "@/types/ecommerce";
+import type { BrandOrigin } from "@/types/ecommerce";
 
 const LOCAL_PRESET_IMAGES = [
   { label: "Réfrigérateur", src: "https://ik.imagekit.io/vcnui50e1l/images/cat-fridge.png" },
@@ -53,7 +47,6 @@ export function ProductFormModal({
   const { adminLocale } = useAdminI18n();
   const t = useTranslations("Admin.productModal");
   const tCommon = useTranslations("Admin.common");
-  const tBadges = useTranslations("Storefront.badges");
   const tUpload = useTranslations("Admin.uploadField");
 
   const [name, setName] = useState("");
@@ -65,19 +58,9 @@ export function ProductFormModal({
   const [stockQuantity, setStockQuantity] = useState("10");
   const [lowStockThreshold, setLowStockThreshold] = useState("4");
   const [brandOrigin, setBrandOrigin] = useState<BrandOrigin>("local");
-  const [warrantyType, setWarrantyType] = useState<WarrantyType>("local_24m");
-  const [warrantyDuration, setWarrantyDuration] = useState("24");
-  const [warrantyUnit, setWarrantyUnit] = useState<WarrantyDurationUnit>("months");
-  const [badge, setBadge] = useState<string>("");
   const [description, setDescription] = useState("");
   const [highlightsText, setHighlightsText] = useState("");
   const [colorsText, setColorsText] = useState("Inox Brossé, Noir Mat");
-  const [nameEn, setNameEn] = useState("");
-  const [nameAr, setNameAr] = useState("");
-  const [descEn, setDescEn] = useState("");
-  const [descAr, setDescAr] = useState("");
-  const [highlightsEnText, setHighlightsEnText] = useState("");
-  const [highlightsArText, setHighlightsArText] = useState("");
   const [gallery, setGallery] = useState<string[]>(["https://ik.imagekit.io/vcnui50e1l/images/cat-fridge.png"]);
   const [customImageUrl, setCustomImageUrl] = useState("");
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -98,19 +81,9 @@ export function ProductFormModal({
       setLowStockThreshold(String(editingProduct.lowStockThreshold));
       const resolvedW = resolveProductWarranty(editingProduct);
       setBrandOrigin(resolvedW.origin);
-      setWarrantyType(resolvedW.warrantyType);
-      setWarrantyDuration(String(resolvedW.duration));
-      setWarrantyUnit(resolvedW.unit);
-      setBadge(editingProduct.badge ?? "");
       setDescription(editingProduct.description);
       setHighlightsText(editingProduct.highlights.join("\n"));
       setColorsText(editingProduct.colors.join(", "));
-      setNameEn(editingProduct.translations?.en?.name ?? "");
-      setNameAr(editingProduct.translations?.ar?.name ?? "");
-      setDescEn(editingProduct.translations?.en?.description ?? "");
-      setDescAr(editingProduct.translations?.ar?.description ?? "");
-      setHighlightsEnText((editingProduct.translations?.en?.highlights ?? []).join("\n"));
-      setHighlightsArText((editingProduct.translations?.ar?.highlights ?? []).join("\n"));
       setGallery(
         editingProduct.gallery.length > 0
           ? editingProduct.gallery
@@ -121,7 +94,7 @@ export function ProductFormModal({
       setSku(`EM-${String(Date.now()).slice(-5)}`);
       const defaultBrandSlug = brands[0]?.slug ?? "samsung";
       const defaultOrigin = brands[0]?.brandOrigin ?? getDefaultBrandOrigin(defaultBrandSlug);
-      const defaultWarranty = buildWarrantyFieldsForOrigin(defaultOrigin);
+      const defaultWarranty = buildWarrantyFieldsForOrigin(defaultOrigin, 24);
       const defaultResolved = resolveProductWarranty({
         brandSlug: defaultBrandSlug,
         ...defaultWarranty,
@@ -133,22 +106,12 @@ export function ProductFormModal({
       setStockQuantity("10");
       setLowStockThreshold(String(settings.lowStockDefaultThreshold));
       setBrandOrigin(defaultWarranty.brandOrigin);
-      setWarrantyType(defaultWarranty.warrantyType);
-      setWarrantyDuration(String(defaultWarranty.warrantyDuration));
-      setWarrantyUnit(defaultWarranty.warrantyUnit);
-      setBadge("NOUVEAUTÉ");
       setDescription("");
       setHighlightsText(`Neuf & Scellé\n${defaultResolved.badgeLabel}\nLivraison 58 Wilayas`);
       setColorsText("Inox Brossé, Noir Titane");
-      setNameEn("");
-      setNameAr("");
-      setDescEn("");
-      setDescAr("");
-      setHighlightsEnText("");
-      setHighlightsArText("");
       setGallery(["https://ik.imagekit.io/vcnui50e1l/images/cat-fridge.png"]);
     }
-  }, [open, editingProduct, brands, categories, settings]);
+  }, [open, editingProduct, brands, categories, settings, adminLocale]);
 
   if (!open) return null;
 
@@ -202,10 +165,7 @@ export function ProductFormModal({
         : undefined;
     const stock = Math.max(0, Math.round(Number(stockQuantity) || 0));
     const threshold = Math.max(1, Math.round(Number(lowStockThreshold) || 4));
-    const warrantyFields = buildWarrantyFieldsForOrigin(
-      brandOrigin,
-      Number(warrantyDuration) || 24
-    );
+    const warrantyFields = buildWarrantyFieldsForOrigin(brandOrigin, 24);
     const resolvedWarrantyText = resolveProductWarranty({
       brandSlug,
       ...warrantyFields,
@@ -218,44 +178,8 @@ export function ProductFormModal({
       .split("\n")
       .map((s) => s.trim())
       .filter(Boolean);
-    const highlightsEn = highlightsEnText
-      .split("\n")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const highlightsAr = highlightsArText
-      .split("\n")
-      .map((s) => s.trim())
-      .filter(Boolean);
-
-    const buildLangEntry = (
-      n: string,
-      d: string,
-      h: string[],
-      existing?: LocalizedEntityContent
-    ): LocalizedEntityContent | undefined => {
-      const next: LocalizedEntityContent = { ...existing };
-      if (n.trim()) next.name = n.trim();
-      else delete next.name;
-      if (d.trim()) next.description = d.trim();
-      else delete next.description;
-      if (h.length > 0) next.highlights = h;
-      else delete next.highlights;
-      return Object.keys(next).length > 0 ? next : undefined;
-    };
-
-    const enEntry = buildLangEntry(nameEn, descEn, highlightsEn, editingProduct?.translations?.en);
-    const arEntry = buildLangEntry(nameAr, descAr, highlightsAr, editingProduct?.translations?.ar);
-    const translations =
-      enEntry || arEntry
-        ? {
-            ...(editingProduct?.translations ?? {}),
-            ...(enEntry ? { en: enEntry } : {}),
-            ...(arEntry ? { ar: arEntry } : {}),
-          }
-        : undefined;
 
     const primaryImage = gallery[0] || "https://ik.imagekit.io/vcnui50e1l/images/cat-fridge.png";
-    const typedBadge = (badge || undefined) as ProductBadge | undefined;
 
     const commonPayload = {
       name: name.trim(),
@@ -268,8 +192,8 @@ export function ProductFormModal({
       originalPriceDA: numericOriginal,
       monthlyPriceDA: Math.round(numericPrice / 12),
       discountPercent,
-      badge: typedBadge,
-      badgeLabel: typedBadge,
+      badge: undefined,
+      badgeLabel: undefined,
       rating: editingProduct?.rating ?? 4.8,
       reviewCount: editingProduct?.reviewCount ?? 12,
       image: primaryImage,
@@ -288,7 +212,7 @@ export function ProductFormModal({
       description:
         description.trim() ||
         `${name.trim()} — Produit authentique (${resolvedWarrantyText.ruleLabel}).`,
-      translations,
+      translations: editingProduct?.translations,
     };
 
     if (editingProduct) {
@@ -359,7 +283,7 @@ export function ProductFormModal({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-bold text-[#0B1528]">
                 {t("categoryLabel")}
@@ -390,11 +314,7 @@ export function ProductFormModal({
                     const matchedBrand = brands.find((b) => b.slug === nextBrand);
                     const nextOrigin =
                       matchedBrand?.brandOrigin ?? getDefaultBrandOrigin(nextBrand);
-                    const nextFields = buildWarrantyFieldsForOrigin(nextOrigin);
-                    setBrandOrigin(nextFields.brandOrigin);
-                    setWarrantyType(nextFields.warrantyType);
-                    setWarrantyDuration(String(nextFields.warrantyDuration));
-                    setWarrantyUnit(nextFields.warrantyUnit);
+                    setBrandOrigin(nextOrigin);
                   }
                 }}
                 className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-[#0B1528] focus:border-emerald-600 focus:outline-none"
@@ -404,23 +324,6 @@ export function ProductFormModal({
                     {b.displayName}
                   </option>
                 ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-bold text-[#0B1528]">
-                {t("badgeLabel")}
-              </label>
-              <select
-                value={badge}
-                onChange={(e) => setBadge(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-[#0B1528] focus:border-emerald-600 focus:outline-none"
-              >
-                <option value="">{t("badgeNone")}</option>
-                <option value="NOUVEAUTÉ">{tBadges("NOUVEAUTÉ")}</option>
-                <option value="POPULAIRE">{tBadges("POPULAIRE")}</option>
-                <option value="PROMO">{tBadges("PROMO")}</option>
-                <option value="MEILLEUR PRIX">{tBadges("MEILLEUR PRIX")}</option>
               </select>
             </div>
           </div>
@@ -483,86 +386,42 @@ export function ProductFormModal({
             </div>
           </div>
 
-          {/* Origine, Type & Durée de garantie */}
-          <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div>
-                <label className="mb-1 block text-xs font-bold text-[#0B1528]">
-                  {t("brandOriginLabel")}
-                </label>
-                <select
-                  value={brandOrigin}
-                  onChange={(e) => {
-                    const nextOrigin = e.target.value as BrandOrigin;
-                    const nextFields = buildWarrantyFieldsForOrigin(nextOrigin);
-                    setBrandOrigin(nextFields.brandOrigin);
-                    setWarrantyType(nextFields.warrantyType);
-                    setWarrantyDuration(String(nextFields.warrantyDuration));
-                    setWarrantyUnit(nextFields.warrantyUnit);
-                  }}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-[#0B1528] focus:border-emerald-600 focus:outline-none"
-                >
-                  <option value="local">{t("originLocalOption")}</option>
-                  <option value="imported">{t("originImportedOption")}</option>
-                </select>
-              </div>
+          {/* Garantie : uniquement 24 mois (produit local) ou 24h (importé - garantie de marche) */}
+          <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-2.5">
+            <label className="block text-xs font-bold text-[#0B1528]">
+              {t("warrantyTypeLabel")}
+            </label>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => setBrandOrigin("local")}
+                className={`rounded-xl border px-3.5 py-3 text-start transition cursor-pointer ${
+                  brandOrigin === "local"
+                    ? "border-emerald-600 bg-emerald-50 text-emerald-900 ring-2 ring-emerald-500/20"
+                    : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
+                }`}
+              >
+                <p className="text-xs font-extrabold">24 mois — Produit local</p>
+                <p className="mt-0.5 text-[11px] opacity-80">
+                  Garantie officielle 24 mois
+                </p>
+              </button>
 
-              <div>
-                <label className="mb-1 block text-xs font-bold text-[#0B1528]">
-                  {t("warrantyTypeLabel")}
-                </label>
-                <select
-                  value={warrantyType}
-                  onChange={(e) => {
-                    const nextType = e.target.value as WarrantyType;
-                    const nextOrigin: BrandOrigin =
-                      nextType === "local_24m" ? "local" : "imported";
-                    const nextFields = buildWarrantyFieldsForOrigin(nextOrigin);
-                    setBrandOrigin(nextFields.brandOrigin);
-                    setWarrantyType(nextFields.warrantyType);
-                    setWarrantyDuration(String(nextFields.warrantyDuration));
-                    setWarrantyUnit(nextFields.warrantyUnit);
-                  }}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-[#0B1528] focus:border-emerald-600 focus:outline-none"
-                >
-                  <option value="local_24m">{t("warrantyTypeLocal24m")}</option>
-                  <option value="imported_24h">{t("warrantyTypeImported24h")}</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-bold text-[#0B1528]">
-                  {t("warrantyDurationLabel")} (
-                  {warrantyUnit === "months" ? t("unitMonths") : t("unitHours")})
-                </label>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="number"
-                    dir="ltr"
-                    min={1}
-                    max={warrantyUnit === "months" ? 120 : 168}
-                    value={warrantyDuration}
-                    onChange={(e) => setWarrantyDuration(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-[#0B1528] focus:border-emerald-600 focus:outline-none"
-                  />
-                  <span className="shrink-0 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-bold text-slate-600">
-                    {warrantyUnit === "months" ? t("unitMonths") : t("unitHours")}
-                  </span>
-                </div>
-              </div>
+              <button
+                type="button"
+                onClick={() => setBrandOrigin("imported")}
+                className={`rounded-xl border px-3.5 py-3 text-start transition cursor-pointer ${
+                  brandOrigin === "imported"
+                    ? "border-amber-600 bg-amber-50 text-amber-900 ring-2 ring-amber-500/20"
+                    : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
+                }`}
+              >
+                <p className="text-xs font-extrabold">24h — Produit importé</p>
+                <p className="mt-0.5 text-[11px] opacity-80">
+                  Garantie de marche 24 heures
+                </p>
+              </button>
             </div>
-
-            <p
-              className={`rounded-xl border px-3 py-2 text-[11px] font-semibold ${
-                brandOrigin === "local"
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                  : "border-amber-200 bg-amber-50 text-amber-800"
-              }`}
-            >
-              {brandOrigin === "local"
-                ? t("warrantyHelperLocal", { duration: Number(warrantyDuration) || 24 })
-                : t("warrantyHelperImported", { duration: Number(warrantyDuration) || 24 })}
-            </p>
           </div>
 
           {/* Couleurs & Caractéristiques */}
@@ -604,91 +463,6 @@ export function ProductFormModal({
               className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-[#0B1528] focus:border-emerald-600 focus:outline-none"
             />
           </div>
-
-          {/* Traductions optionnelles EN / AR */}
-          <details className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4">
-            <summary className="flex cursor-pointer items-center gap-2 text-xs font-extrabold text-[#0B1528]">
-              <Languages className="h-4 w-4 text-emerald-600" />
-              <span>{t("translationsHeading")}</span>
-            </summary>
-            <p className="mt-1.5 text-[11px] text-slate-500">
-              {tCommon("fallbackHint")}
-            </p>
-            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-[11px] font-bold text-slate-700">
-                  {tCommon("nameEn")}
-                </label>
-                <input
-                  type="text"
-                  dir="ltr"
-                  value={nameEn}
-                  onChange={(e) => setNameEn(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#0B1528] focus:border-emerald-600 focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-bold text-slate-700">
-                  {tCommon("nameAr")}
-                </label>
-                <input
-                  type="text"
-                  dir="rtl"
-                  value={nameAr}
-                  onChange={(e) => setNameAr(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#0B1528] focus:border-emerald-600 focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-bold text-slate-700">
-                  {tCommon("descEn")}
-                </label>
-                <textarea
-                  rows={2}
-                  dir="ltr"
-                  value={descEn}
-                  onChange={(e) => setDescEn(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#0B1528] focus:border-emerald-600 focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-bold text-slate-700">
-                  {tCommon("descAr")}
-                </label>
-                <textarea
-                  rows={2}
-                  dir="rtl"
-                  value={descAr}
-                  onChange={(e) => setDescAr(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#0B1528] focus:border-emerald-600 focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-bold text-slate-700">
-                  {tCommon("highlightsEn")}
-                </label>
-                <textarea
-                  rows={2}
-                  dir="ltr"
-                  value={highlightsEnText}
-                  onChange={(e) => setHighlightsEnText(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#0B1528] focus:border-emerald-600 focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-bold text-slate-700">
-                  {tCommon("highlightsAr")}
-                </label>
-                <textarea
-                  rows={2}
-                  dir="rtl"
-                  value={highlightsArText}
-                  onChange={(e) => setHighlightsArText(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#0B1528] focus:border-emerald-600 focus:outline-none"
-                />
-              </div>
-            </div>
-          </details>
 
           {/* Gestion des images */}
           <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">

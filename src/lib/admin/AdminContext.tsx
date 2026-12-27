@@ -163,19 +163,11 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
         snapshot?: AdminDatabaseSnapshot;
       };
       if (data?.connected && data.snapshot) {
-        const mergedOrders = adminRepository.syncStorefrontOrders(data.snapshot.orders);
-        const hasNewLocalOrders = mergedOrders.length !== data.snapshot.orders.length;
-        const mergedSnapshot = hasNewLocalOrders
-          ? { ...data.snapshot, orders: mergedOrders, updatedAtISO: new Date().toISOString() }
-          : data.snapshot;
-
-        adminRepository.saveSnapshot(mergedSnapshot);
-        setSnapshot(mergedSnapshot);
+        adminRepository.saveSnapshot(data.snapshot);
+        setSnapshot(data.snapshot);
         setSupabaseStatus("connected");
 
-        if (hasNewLocalOrders) {
-          void persistSnapshotToSupabase(mergedSnapshot);
-        } else if (data.seeded) {
+        if (data.seeded) {
           setToastMessage("Base Supabase initialisée avec les données de la boutique");
         }
       } else if (data?.schemaMissing) {

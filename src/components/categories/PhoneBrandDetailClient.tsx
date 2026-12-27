@@ -23,6 +23,7 @@ import {
   type SmartphoneItem,
 } from "@/data/phoneBrandCatalog";
 import { useStore } from "@/context/StoreContext";
+import { useCatalog } from "@/context/CatalogContext";
 
 const ITEMS_PER_PAGE = 6;
 
@@ -48,8 +49,36 @@ export function PhoneBrandDetailClient({ data }: { data: SmartphoneBrandPageData
   const tCommon = useTranslations("Common");
   const tHeader = useTranslations("Header");
   const locale = useLocale() as AppLocale;
-  const { brand, models } = data;
+  const { brand } = data;
   const { addToCart } = useStore();
+  const { adminProducts } = useCatalog();
+
+  const models = useMemo<SmartphoneItem[]>(() => {
+    return adminProducts
+      .filter(
+        (p) =>
+          p.brandSlug === brand.slug &&
+          (p.categorySlug === "telephones" ||
+            p.categorySlug === "smartphones" ||
+            p.categorySlug.includes("teleph"))
+      )
+      .map((p) => ({
+        id: p.id,
+        brandSlug: p.brandSlug,
+        brandLabel: p.brand,
+        name: p.name,
+        storage: "128 Go",
+        color: p.colors?.[0] || "Noir",
+        screenSize: "",
+        stockStatus:
+          p.stockQuantity <= p.lowStockThreshold ? "Stock limité" : "En stock",
+        badge: p.isPromo ? "Promotion" : undefined,
+        priceDA: p.priceDA,
+        originalPriceDA: p.originalPriceDA,
+        image: p.image,
+        highlights: p.highlights ?? [],
+      }));
+  }, [adminProducts, brand.slug]);
 
   const [storageFilter, setStorageFilter] = useState<string>("Tous");
   const [promoOnly, setPromoOnly] = useState(false);

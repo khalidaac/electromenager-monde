@@ -23,6 +23,7 @@ import {
   type CategoryListingItem,
 } from "@/data/categoryListings";
 import { useStore } from "@/context/StoreContext";
+import { useCatalog } from "@/context/CatalogContext";
 
 const ITEMS_PER_PAGE = 8;
 
@@ -32,18 +33,40 @@ export function CategoryListingClient({ data }: { data: CategoryListingData }) {
   const tCart = useTranslations("Cart");
   const locale = useLocale() as AppLocale;
 
-  const { category, subtitle, subFilters, items } = data;
+  const { category, subtitle, subFilters } = data;
   const localizedCat = localizeCategory(category, locale);
   const { addToCart } = useStore();
+  const { adminProducts } = useCatalog();
+
+  const liveItems = useMemo<CategoryListingItem[]>(() => {
+    return adminProducts
+      .filter((p) => p.categorySlug === category.slug)
+      .map((p) => ({
+        id: p.id,
+        brand: p.brand,
+        name: p.name,
+        specsLine: (p.highlights ?? []).slice(0, 3).join(" • "),
+        subCategorySlug: p.subCategorySlug || p.brandSlug,
+        stockBadge: p.inStock && p.stockQuantity > 0 ? "En stock" : "Rupture de stock",
+        imageBadge: p.badgeLabel || (p.warrantyMonths ? `GARANTIE ${p.warrantyMonths}M` : "OFFICIEL"),
+        imageBadgeTone: p.isPromo ? "emerald" : "dark",
+        cashPriceDZD: p.priceDA,
+        installmentPriceDZD: Math.round(p.priceDA * 1.25),
+        monthlyDZD: p.monthlyPriceDA || Math.round(p.priceDA / 3),
+        image: p.image,
+        categorySlug: p.categorySlug,
+        highlights: p.highlights ?? [],
+      }));
+  }, [adminProducts, category.slug]);
 
   const [activeSubFilter, setActiveSubFilter] = useState<string>("tous");
   const [currentPage, setCurrentPage] = useState(1);
   const [quickViewItem, setQuickViewItem] = useState<CategoryListingItem | null>(null);
 
   const filteredItems = useMemo(() => {
-    if (activeSubFilter === "tous") return items;
-    return items.filter((item) => item.subCategorySlug === activeSubFilter);
-  }, [items, activeSubFilter]);
+    if (activeSubFilter === "tous") return liveItems;
+    return liveItems.filter((item) => item.subCategorySlug === activeSubFilter);
+  }, [liveItems, activeSubFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filteredItems.length / ITEMS_PER_PAGE));
   const safePage = Math.min(currentPage, totalPages);

@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Heart, ShoppingCart, Trash2, X } from "lucide-react";
 import type { AppLocale } from "@/i18n/routing";
 import { useStore } from "@/context/StoreContext";
-import { PRODUCTS } from "@/data/catalog";
+import { useCatalog } from "@/context/CatalogContext";
 import { formatLocalizedPriceDA, localizeProduct } from "@/lib/i18n/localize";
 
 export function FavoritesDrawer() {
@@ -22,9 +22,11 @@ export function FavoritesDrawer() {
     setIsCartOpen,
   } = useStore();
 
+  const { products } = useCatalog();
+
   if (!isFavoritesOpen) return null;
 
-  const favoriteProducts = PRODUCTS.filter((p) => favorites.includes(p.id));
+  const favoriteProducts = products.filter((p) => favorites.includes(p.id));
 
   return (
     <div

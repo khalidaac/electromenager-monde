@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Edit3, FolderTree, Languages, Plus, Save, Trash2, X } from "lucide-react";
+import { Edit3, FolderTree, Plus, Save, Trash2, X } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { ImageUploadField } from "@/components/admin/ImageUploadField";
 import { useAdmin } from "@/lib/admin/AdminContext";
@@ -10,7 +10,6 @@ import { useAdminI18n } from "@/lib/admin/AdminI18nContext";
 import type { AdminCategory } from "@/lib/admin/types";
 import { slugifyFR } from "@/lib/admin/utils";
 import { localizeCategory } from "@/lib/i18n/localize";
-import type { LocalizedEntityContent } from "@/types/ecommerce";
 
 export default function AdminCategoriesPage() {
   const {
@@ -30,10 +29,6 @@ export default function AdminCategoriesPage() {
   const [editing, setEditing] = useState<AdminCategory | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [nameEn, setNameEn] = useState("");
-  const [nameAr, setNameAr] = useState("");
-  const [descEn, setDescEn] = useState("");
-  const [descAr, setDescAr] = useState("");
   const [image, setImage] = useState("https://ik.imagekit.io/vcnui50e1l/images/cat-fridge.png");
   const [featured, setFeatured] = useState(true);
   const [active, setActive] = useState(true);
@@ -43,10 +38,6 @@ export default function AdminCategoriesPage() {
     setEditing(null);
     setName("");
     setDescription("");
-    setNameEn("");
-    setNameAr("");
-    setDescEn("");
-    setDescAr("");
     setImage("https://ik.imagekit.io/vcnui50e1l/images/cat-fridge.png");
     setFeatured(true);
     setActive(true);
@@ -57,10 +48,6 @@ export default function AdminCategoriesPage() {
     setEditing(cat);
     setName(cat.name);
     setDescription(cat.description);
-    setNameEn(cat.translations?.en?.name ?? "");
-    setNameAr(cat.translations?.ar?.name ?? "");
-    setDescEn(cat.translations?.en?.description ?? "");
-    setDescAr(cat.translations?.ar?.description ?? "");
     setImage(cat.image);
     setFeatured(cat.featured);
     setActive(cat.active);
@@ -71,30 +58,6 @@ export default function AdminCategoriesPage() {
     e.preventDefault();
     if (!name.trim()) return;
 
-    const buildEntry = (
-      n: string,
-      d: string,
-      existing?: LocalizedEntityContent
-    ): LocalizedEntityContent | undefined => {
-      const next: LocalizedEntityContent = { ...existing };
-      if (n.trim()) next.name = n.trim();
-      else delete next.name;
-      if (d.trim()) next.description = d.trim();
-      else delete next.description;
-      return Object.keys(next).length > 0 ? next : undefined;
-    };
-
-    const enEntry = buildEntry(nameEn, descEn, editing?.translations?.en);
-    const arEntry = buildEntry(nameAr, descAr, editing?.translations?.ar);
-    const translations =
-      enEntry || arEntry
-        ? {
-            ...(editing?.translations ?? {}),
-            ...(enEntry ? { en: enEntry } : {}),
-            ...(arEntry ? { ar: arEntry } : {}),
-          }
-        : undefined;
-
     if (editing) {
       updateCategory(editing.id, {
         name: name.trim(),
@@ -102,7 +65,7 @@ export default function AdminCategoriesPage() {
         image: image.trim() || "https://ik.imagekit.io/vcnui50e1l/images/cat-fridge.png",
         featured,
         active,
-        translations,
+        translations: editing.translations,
       });
     } else {
       createCategory({
@@ -113,7 +76,6 @@ export default function AdminCategoriesPage() {
         featured,
         active,
         subCategories: [],
-        translations,
       });
     }
     setModalOpen(false);
@@ -307,66 +269,6 @@ export default function AdminCategoriesPage() {
                   className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-[#0B1528]"
                 />
               </div>
-
-              <details className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3">
-                <summary className="flex cursor-pointer items-center gap-2 font-bold text-[#0B1528]">
-                  <Languages className="h-4 w-4 text-emerald-600" />
-                  <span>{tCommon("translationsTitle")}</span>
-                </summary>
-                <p className="mt-1 text-[11px] text-slate-500">
-                  {tCommon("fallbackHint")}
-                </p>
-                <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1 block text-[11px] font-bold text-slate-700">
-                      {tCommon("nameEn")}
-                    </label>
-                    <input
-                      type="text"
-                      dir="ltr"
-                      value={nameEn}
-                      onChange={(e) => setNameEn(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#0B1528]"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] font-bold text-slate-700">
-                      {tCommon("nameAr")}
-                    </label>
-                    <input
-                      type="text"
-                      dir="rtl"
-                      value={nameAr}
-                      onChange={(e) => setNameAr(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#0B1528]"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] font-bold text-slate-700">
-                      {tCommon("descEn")}
-                    </label>
-                    <textarea
-                      rows={2}
-                      dir="ltr"
-                      value={descEn}
-                      onChange={(e) => setDescEn(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#0B1528]"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] font-bold text-slate-700">
-                      {tCommon("descAr")}
-                    </label>
-                    <textarea
-                      rows={2}
-                      dir="rtl"
-                      value={descAr}
-                      onChange={(e) => setDescAr(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#0B1528]"
-                    />
-                  </div>
-                </div>
-              </details>
 
               <ImageUploadField
                 label={t("image")}

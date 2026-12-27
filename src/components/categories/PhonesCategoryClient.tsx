@@ -16,8 +16,9 @@ import {
 } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
-import { PHONE_BRANDS, PHONE_PRODUCTS, type PhoneBrandCard } from "@/data/phoneBrands";
+import { PHONE_BRANDS, type PhoneBrandCard } from "@/data/phoneBrands";
 import { ProductCard } from "@/components/home/ProductCard";
+import { useCatalog } from "@/context/CatalogContext";
 
 function PhoneBrandBadge({ type }: { type: PhoneBrandCard["logoType"] }) {
   switch (type) {
@@ -80,29 +81,46 @@ export function PhonesCategoryClient() {
   const t = useTranslations("CategoryPages");
   const tCommon = useTranslations("Common");
   const locale = useLocale() as AppLocale;
+  const { products } = useCatalog();
   const [query, setQuery] = useState("");
   const [selectedBrandSlug, setSelectedBrandSlug] = useState<string | null>(null);
 
+  const livePhoneProducts = useMemo(
+    () =>
+      products.filter(
+        (p) =>
+          p.categorySlug === "telephones" ||
+          p.categorySlug === "smartphones" ||
+          p.categorySlug.includes("teleph")
+      ),
+    [products]
+  );
+
+  const livePhoneBrands = useMemo(() => {
+    const slugs = new Set(livePhoneProducts.map((p) => p.brandSlug));
+    return PHONE_BRANDS.filter((b) => slugs.has(b.slug));
+  }, [livePhoneProducts]);
+
   const visibleBrands = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return PHONE_BRANDS;
-    return PHONE_BRANDS.filter(
+    if (!q) return livePhoneBrands;
+    return livePhoneBrands.filter(
       (b) =>
         b.name.toLowerCase().includes(q) ||
         b.tagline.toLowerCase().includes(q) ||
         b.flagshipModels.toLowerCase().includes(q)
     );
-  }, [query]);
+  }, [query, livePhoneBrands]);
 
   const selectedBrand = useMemo(
-    () => PHONE_BRANDS.find((b) => b.slug === selectedBrandSlug) || null,
-    [selectedBrandSlug]
+    () => livePhoneBrands.find((b) => b.slug === selectedBrandSlug) || null,
+    [selectedBrandSlug, livePhoneBrands]
   );
 
   const selectedProducts = useMemo(() => {
     if (!selectedBrandSlug) return [];
-    return PHONE_PRODUCTS.filter((p) => p.brandSlug === selectedBrandSlug);
-  }, [selectedBrandSlug]);
+    return livePhoneProducts.filter((p) => p.brandSlug === selectedBrandSlug);
+  }, [selectedBrandSlug, livePhoneProducts]);
 
   const handleSelectBrand = (slug: string) => {
     setSelectedBrandSlug(slug);
